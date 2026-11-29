@@ -1,0 +1,38 @@
+apiVersion: apps/v1
+kind: Deployment
+
+metadata:
+  name: oficina-app
+  labels:
+    app: oficina-app
+
+spec:
+  replicas: 2
+
+  selector:
+    matchLabels:
+      app: oficina-app
+
+  template:
+    metadata:
+      labels:
+        app: oficina-app
+
+    spec:
+      containers:
+        - name: oficina-app
+
+          image: SEU_USUARIO_DOCKERHUB/oficina-mecanica:latest
+
+          ports:
+            - containerPort: 8080
+
+          env:
+            - name: DB_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: oficina-config
+                  key: DB_HOST
+
+            - name: DB_PORT
+              valueFrom:
