@@ -43,7 +43,8 @@ Fontes:
 | Validade | Data limite para o cliente decidir. | `Orcamento.dataValidade` |
 | Situação do orçamento | Pendente, aprovado, aprovado parcialmente, rejeitado ou expirado. | enum `StatusOrcamento` |
 | Aprovação total | O cliente aceita todos os itens. | `APROVADO` |
-| Aprovação parcial | O cliente aceita só parte dos itens; os demais saem e o total é recalculado. | `APROVADO_PARCIALMENTE`, campos `servicosAprovados` e `pecasAprovadas` |
+| Recusa explícita | Na aprovação, o cliente informa só os itens que recusa. Lista ausente ou vazia aprova tudo e dá baixa definitiva nas peças reservadas. ID que não pertence ao orçamento é recusado com 422. | campos `servicosRecusados` e `pecasRecusadas` em `.../aprovar`, `Orcamento.aprovar` |
+| Aprovação parcial | O cliente recusa parte dos itens; os recusados saem, as peças recusadas voltam ao disponível e o total é recalculado. Recusar todos os itens equivale a rejeitar. | `APROVADO_PARCIALMENTE` |
 | Reprovação / rejeição | O cliente recusa o orçamento inteiro (mesmo depois da validade, a rejeição resulta em `REJEITADO`). | `REJEITADO`, `.../rejeitar` |
 | Orçamento expirado | Tentativa de aprovar depois da validade: o orçamento fica `EXPIRADO` (gravado) e a OS, Recusada. Na consulta do cliente, a expiração só aparece na resposta. | `EXPIRADO`, `Orcamento.verificarExpiracao` |
 | Decisão do cliente | Aprovar ou rejeitar pela área pública, com CPF/CNPJ e código de acesso. | `POST /api/publico/orcamentos/{id}/aprovar` e `/rejeitar` |
@@ -60,6 +61,8 @@ Fontes:
 | Reservar | Separar peças ao gerar o orçamento; falha se não houver saldo. | `ProdutoEstoque.reservar` |
 | Baixa de estoque | Consumir a reserva quando o orçamento é aprovado. | `ProdutoEstoque.confirmarBaixa` |
 | Devolver reserva | Voltar a reserva ao disponível (rejeição, item recusado, expiração, cancelamento). | `ProdutoEstoque.cancelarReserva` |
+| Movimentação de estoque | Reservar, dar baixa, devolver reserva, entrada e saída manual. Toda movimentação exige quantidade maior que zero. | métodos de `ProdutoEstoque` |
+| Alteração concorrente | Duas operações gravando a mesma peça ou o mesmo orçamento ao mesmo tempo: a primeira vence e a outra recebe 409 para tentar de novo. | coluna `versao` (`@Version`) em `produtos_estoque` e `orcamentos` |
 | Entrada / saída manual | Ajuste administrativo de quantidade (compra recebida, perda, inventário). Mexe só no saldo disponível. | `ProdutoEstoque.adicionarEstoque` e `removerEstoque`, `POST /api/estoque/{id}/adicionar` e `/remover` |
 | Cadastro de peças | Criar, listar (com filtro por nome), consultar, atualizar nome e valor e excluir a peça. Não exclui peça com unidades reservadas em orçamento pendente. | `POST`, `GET`, `PUT` e `DELETE` em `/api/estoque`, `GET /api/estoque/peca?nomePeca=` |
 | Estoque insuficiente | Saldo menor que o pedido no orçamento; impede gerar o orçamento com aquela peça. | `RegraNegocioException` em `reservar` |

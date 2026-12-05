@@ -13,6 +13,7 @@ public class ProdutoEstoqueMapper {
                 .quantidadeDisponivel(dominio.getQuantidadeDisponivel())
                 .quantidadeReservada(dominio.getQuantidadeReservada())
                 .valorUnitario(dominio.getValorUnitario())
+                .versao(dominio.getVersao())
                 .build();
     }
 
@@ -23,6 +24,7 @@ public class ProdutoEstoqueMapper {
                 .quantidadeDisponivel(entity.getQuantidadeDisponivel())
                 .quantidadeReservada(entity.getQuantidadeReservada())
                 .valorUnitario(entity.getValorUnitario())
+                .versao(entity.getVersao())
                 .build();
     }
 }

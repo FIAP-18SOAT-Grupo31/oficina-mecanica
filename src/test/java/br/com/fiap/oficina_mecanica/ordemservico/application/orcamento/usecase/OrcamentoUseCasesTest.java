@@ -235,7 +235,7 @@ class OrcamentoUseCasesTest {
 
         OrcamentoOutput gerado = gerarOrcamento.execute(input);
 
-        AprovacaoInput aprovacaoParcial = new AprovacaoInput(List.of(servicoId), List.of());
+        AprovacaoInput aprovacaoParcial = new AprovacaoInput(List.of(), List.of(pecaComEstoqueId));
         OrcamentoOutput aprovado = aprovarOrcamento.execute(gerado.id(), aprovacaoParcial);
 
         assertThat(aprovado.status()).isEqualTo(StatusOrcamento.APROVADO_PARCIALMENTE);
@@ -258,7 +258,7 @@ class OrcamentoUseCasesTest {
 
         OrcamentoOutput gerado = gerarOrcamento.execute(input);
 
-        AprovacaoInput recusaTudo = new AprovacaoInput(List.of(), List.of());
+        AprovacaoInput recusaTudo = new AprovacaoInput(List.of(servicoId), List.of(pecaComEstoqueId));
         OrcamentoOutput resultado = aprovarOrcamento.execute(gerado.id(), recusaTudo);
 
         assertThat(resultado.status()).isEqualTo(StatusOrcamento.REJEITADO);
@@ -268,6 +268,111 @@ class OrcamentoUseCasesTest {
         ProdutoEstoque estoque = estoqueRepository.buscarPorId(pecaComEstoqueId).orElseThrow();
         assertThat(estoque.getQuantidadeDisponivel()).isEqualTo(10);
         assertThat(estoque.getQuantidadeReservada()).isEqualTo(0);
+    }
+
+    @Test
+    void aprovaTudoComListasDeRecusaVaziasEDaBaixaDefinitivaNasPecas() {
+        OrcamentoOutput gerado = gerarOrcamento.execute(entrada(
+                List.of(new ItemServicoInput(servicoCatalogoId)),
+                List.of(new ItemPecaInput(pecaComEstoqueId, "Filtro de Óleo", 2, new BigDecimal("40.00")))
+        ));
+
+        OrcamentoOutput aprovado = aprovarOrcamento.execute(gerado.id(), new AprovacaoInput(List.of(), List.of()));
+
+        assertThat(aprovado.status()).isEqualTo(StatusOrcamento.APROVADO);
+        assertThat(aprovado.valorTotal()).isEqualByComparingTo("180.00");
+        assertThat(avisosOrdem).containsExactly("APROVADA");
+
+        ProdutoEstoque estoque = estoqueRepository.buscarPorId(pecaComEstoqueId).orElseThrow();
+        assertThat(estoque.getQuantidadeDisponivel()).isEqualTo(8);
+        assertThat(estoque.getQuantidadeReservada()).isZero();
+    }
+
+    @Test
+    void aprovaTudoComListasDeRecusaAusentesEDaBaixaDefinitivaNasPecas() {
+        OrcamentoOutput gerado = gerarOrcamento.execute(entrada(
+                List.of(),
+                List.of(new ItemPecaInput(pecaComEstoqueId, "Filtro de Óleo", 3, new BigDecimal("40.00")))
+        ));
+
+        OrcamentoOutput aprovado = aprovarOrcamento.execute(gerado.id(), new AprovacaoInput(null, null));
+
+        assertThat(aprovado.status()).isEqualTo(StatusOrcamento.APROVADO);
+        ProdutoEstoque estoque = estoqueRepository.buscarPorId(pecaComEstoqueId).orElseThrow();
+        assertThat(estoque.getQuantidadeDisponivel()).isEqualTo(7);
+        assertThat(estoque.getQuantidadeReservada()).isZero();
+    }
+
+    @Test
+    void recusarPecaQueNaoPertenceAoOrcamentoFalhaSemMexerNoEstoque() {
+        OrcamentoOutput gerado = gerarOrcamento.execute(entrada(
+                List.of(),
+                List.of(new ItemPecaInput(pecaComEstoqueId, "Filtro de Óleo", 2, new BigDecimal("40.00")))
+        ));
+        UUID pecaDeOutroOrcamento = UUID.randomUUID();
+
+        assertThatThrownBy(() -> aprovarOrcamento.execute(gerado.id(), new AprovacaoInput(null, List.of(pecaDeOutroOrcamento))))
+                .isInstanceOf(RegraNegocioException.class)
+                .hasMessageContaining("não pertence ao orçamento");
+
+        assertThat(repository.buscarPorId(gerado.id()).orElseThrow().getStatus()).isEqualTo(StatusOrcamento.PENDENTE);
+        assertThat(avisosOrdem).isEmpty();
+        ProdutoEstoque estoque = estoqueRepository.buscarPorId(pecaComEstoqueId).orElseThrow();
+        assertThat(estoque.getQuantidadeDisponivel()).isEqualTo(8);
+        assertThat(estoque.getQuantidadeReservada()).isEqualTo(2);
+    }
+
+    @Test
+    void recusarServicoQueNaoPertenceAoOrcamentoFalha() {
+        OrcamentoOutput gerado = gerarOrcamento.execute(entrada(List.of(new ItemServicoInput(servicoCatalogoId)), List.of()));
+        UUID servicoForaDoOrcamento = UUID.randomUUID();
+
+        assertThatThrownBy(() -> aprovarOrcamento.execute(gerado.id(), new AprovacaoInput(List.of(servicoForaDoOrcamento), null)))
+                .isInstanceOf(RegraNegocioException.class)
+                .hasMessageContaining("não pertence ao orçamento");
+
+        assertThat(repository.buscarPorId(gerado.id()).orElseThrow().getStatus()).isEqualTo(StatusOrcamento.PENDENTE);
+        assertThat(avisosOrdem).isEmpty();
+    }
+
+    @Test
+    void gerarOrcamentoComQuantidadeDePecaZeradaOuNegativaFalhaSemReservar() {
+        GerarOrcamentoInput quantidadeZero = entrada(
+                List.of(),
+                List.of(new ItemPecaInput(pecaComEstoqueId, "Filtro de Óleo", 0, new BigDecimal("40.00"))));
+        GerarOrcamentoInput quantidadeNegativa = entrada(
+                List.of(),
+                List.of(new ItemPecaInput(pecaComEstoqueId, "Filtro de Óleo", -1, new BigDecimal("40.00"))));
+
+        assertThatThrownBy(() -> gerarOrcamento.execute(quantidadeZero))
+                .isInstanceOf(RegraNegocioException.class)
+                .hasMessageContaining("maior que zero");
+        assertThatThrownBy(() -> gerarOrcamento.execute(quantidadeNegativa))
+                .isInstanceOf(RegraNegocioException.class)
+                .hasMessageContaining("maior que zero");
+
+        ProdutoEstoque estoque = estoqueRepository.buscarPorId(pecaComEstoqueId).orElseThrow();
+        assertThat(estoque.getQuantidadeDisponivel()).isEqualTo(10);
+        assertThat(estoque.getQuantidadeReservada()).isZero();
+    }
+
+    @Test
+    void aprovarOrcamentoComItemDePecaDeQuantidadeZeradaFalha() {
+        UUID orcamentoId = UUID.randomUUID();
+        Orcamento orcamentoInvalido = new Orcamento(
+                orcamentoId,
+                ordemServicoIdFixa,
+                Horario.agora(),
+                Horario.agora().plusDays(3),
+                StatusOrcamento.PENDENTE,
+                List.of(),
+                List.of(new ItemPeca(pecaComEstoqueId, "Filtro de Óleo", 0, new BigDecimal("40.00")))
+        );
+        repository.salvar(orcamentoInvalido);
+
+        assertThatThrownBy(() -> aprovarOrcamento.execute(orcamentoId, null))
+                .isInstanceOf(RegraNegocioException.class)
+                .hasMessageContaining("maior que zero");
     }
 
     @Test

@@ -57,10 +57,10 @@ public class AprovarOrcamentoUseCase {
             throw new OrcamentoExpiradoException();
         }
 
-        List<UUID> servicosAprovados = input != null ? input.servicosAprovados() : null;
-        List<UUID> pecasAprovadas = input != null ? input.pecasAprovadas() : null;
+        List<UUID> servicosRecusados = input != null ? input.servicosRecusados() : null;
+        List<UUID> pecasRecusadasIds = input != null ? input.pecasRecusadas() : null;
 
-        List<ItemPeca> pecasRecusadas = orcamento.aprovar(servicosAprovados, pecasAprovadas);
+        List<ItemPeca> pecasRecusadas = orcamento.aprovar(servicosRecusados, pecasRecusadasIds);
 
         Orcamento orcamentoSalvo = repository.salvar(orcamento);
 
