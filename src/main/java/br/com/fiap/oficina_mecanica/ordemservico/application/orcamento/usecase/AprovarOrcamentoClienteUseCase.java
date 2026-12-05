@@ -33,7 +33,7 @@ public class AprovarOrcamentoClienteUseCase {
 
         verificadorAcesso.validar(orcamento.getOrdemServicoId(), input.cpf(), input.codigoAcesso());
 
-        AprovacaoInput aprovacaoInput = new AprovacaoInput(input.servicosAprovados(), input.pecasAprovadas());
+        AprovacaoInput aprovacaoInput = new AprovacaoInput(input.servicosRecusados(), input.pecasRecusadas());
         return aprovarUseCaseBase.execute(orcamentoId, aprovacaoInput);
     }
 }

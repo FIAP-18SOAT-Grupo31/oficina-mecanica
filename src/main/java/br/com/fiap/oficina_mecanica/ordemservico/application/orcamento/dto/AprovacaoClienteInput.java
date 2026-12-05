@@ -10,7 +10,7 @@ public record AprovacaoClienteInput(
         String cpf,
         @NotBlank(message = "O código de acesso é obrigatório.")
         String codigoAcesso,
-        List<UUID> servicosAprovados,
-        List<UUID> pecasAprovadas
+        List<UUID> servicosRecusados,
+        List<UUID> pecasRecusadas
 ) {
 }

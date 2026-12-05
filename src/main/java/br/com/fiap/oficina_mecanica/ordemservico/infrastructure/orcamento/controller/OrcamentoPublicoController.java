@@ -46,7 +46,7 @@ public class OrcamentoPublicoController {
     }
 
     @PostMapping("/{id}/aprovar")
-    @Operation(summary = "Aprova o orçamento pelo cliente, total ou parcialmente informando os itens aprovados")
+    @Operation(summary = "Aprova o orçamento pelo cliente; informe em servicosRecusados e pecasRecusadas os itens recusados (ausente ou vazio aprova tudo)")
     public ResponseEntity<OrcamentoOutput> aprovar(@PathVariable UUID id,
                                                    @Valid @RequestBody AprovacaoClienteInput input) {
         return ResponseEntity.ok(aprovarOrcamentoClienteUseCase.execute(id, input));
