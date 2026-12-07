@@ -7,7 +7,10 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 public class Orcamento {
@@ -18,6 +21,7 @@ public class Orcamento {
     private LocalDateTime dataCriacao;
     private LocalDateTime dataValidade;
     private StatusOrcamento status;
+    private Long versao;
 
     public Orcamento(UUID id, UUID ordemServicoId, LocalDateTime dataValidade) {
         if (id == null) {
@@ -33,6 +37,11 @@ public class Orcamento {
     }
 
     public Orcamento(UUID id, UUID ordemServicoId, LocalDateTime dataCriacao, LocalDateTime dataValidade, StatusOrcamento status, List<ItemServico> servicos, List<ItemPeca> pecas) {
+        this(id, ordemServicoId, dataCriacao, dataValidade, status, servicos, pecas, null);
+    }
+
+    public Orcamento(UUID id, UUID ordemServicoId, LocalDateTime dataCriacao, LocalDateTime dataValidade, StatusOrcamento status, List<ItemServico> servicos, List<ItemPeca> pecas, Long versao) {
+        this.versao = versao;
         this.id = id;
         this.ordemServicoId = ordemServicoId;
         this.dataCriacao = dataCriacao;
@@ -82,7 +91,7 @@ public class Orcamento {
         return this.status == StatusOrcamento.PENDENTE && !Horario.agora().isAfter(this.dataValidade);
     }
 
-    public List<ItemPeca> aprovar(List<UUID> servicosAprovadosIds, List<UUID> pecasAprovadasIds) {
+    public List<ItemPeca> aprovar(List<UUID> servicosRecusadosIds, List<UUID> pecasRecusadasIds) {
         if (this.status != StatusOrcamento.PENDENTE) {
             throw new RegraNegocioException("Apenas orçamentos pendentes podem ser aprovados.");
         }
@@ -90,36 +99,46 @@ public class Orcamento {
             throw new RegraNegocioException("O orçamento está expirado e não pode ser aprovado.");
         }
 
-        if (servicosAprovadosIds == null && pecasAprovadasIds == null) {
+        Set<UUID> servicosRecusados = idsInformados(servicosRecusadosIds);
+        Set<UUID> pecasRecusadasInformadas = idsInformados(pecasRecusadasIds);
+        validarPertencimento(servicosRecusados, this.servicos.stream().map(ItemServico::catalogoServicoId).toList(), "O serviço");
+        validarPertencimento(pecasRecusadasInformadas, this.pecas.stream().map(ItemPeca::produtoEstoqueId).toList(), "A peça");
+
+        if (servicosRecusados.isEmpty() && pecasRecusadasInformadas.isEmpty()) {
             this.status = StatusOrcamento.APROVADO;
             return List.of();
         }
 
-        int totalItensOriginal = this.servicos.size() + this.pecas.size();
+        this.servicos.removeIf(s -> servicosRecusados.contains(s.catalogoServicoId()));
+        List<ItemPeca> pecasRecusadas = this.pecas.stream()
+                .filter(p -> pecasRecusadasInformadas.contains(p.produtoEstoqueId()))
+                .toList();
+        this.pecas.removeAll(pecasRecusadas);
 
-        if (servicosAprovadosIds != null) {
-            this.servicos.removeIf(s -> !servicosAprovadosIds.contains(s.catalogoServicoId()));
-        }
-
-        List<ItemPeca> pecasRecusadas = new ArrayList<>();
-        if (pecasAprovadasIds != null) {
-            pecasRecusadas = this.pecas.stream()
-                    .filter(p -> !pecasAprovadasIds.contains(p.produtoEstoqueId()))
-                    .toList();
-            this.pecas.removeAll(pecasRecusadas);
-        }
-
-        int totalItensAtual = this.servicos.size() + this.pecas.size();
-
-        if (totalItensAtual == 0) {
-            this.status = StatusOrcamento.REJEITADO;
-        } else if (totalItensAtual < totalItensOriginal) {
-            this.status = StatusOrcamento.APROVADO_PARCIALMENTE;
-        } else {
-            this.status = StatusOrcamento.APROVADO;
-        }
+        this.status = this.servicos.isEmpty() && this.pecas.isEmpty()
+                ? StatusOrcamento.REJEITADO
+                : StatusOrcamento.APROVADO_PARCIALMENTE;
 
         return pecasRecusadas;
+    }
+
+    private static Set<UUID> idsInformados(List<UUID> ids) {
+        if (ids == null) {
+            return Set.of();
+        }
+        if (ids.stream().anyMatch(Objects::isNull)) {
+            throw new RegraNegocioException("A lista de itens recusados não pode conter IDs nulos.");
+        }
+        return new HashSet<>(ids);
+    }
+
+    private static void validarPertencimento(Set<UUID> recusados, List<UUID> doOrcamento, String item) {
+        recusados.stream()
+                .filter(id -> !doOrcamento.contains(id))
+                .findFirst()
+                .ifPresent(id -> {
+                    throw new RegraNegocioException(item + " " + id + " não pertence ao orçamento.");
+                });
     }
 
     public void rejeitar() {
@@ -140,6 +159,7 @@ public class Orcamento {
     public LocalDateTime getDataCriacao() { return dataCriacao; }
     public LocalDateTime getDataValidade() { return dataValidade; }
     public StatusOrcamento getStatus() { return status; }
+    public Long getVersao() { return versao; }
     public List<ItemServico> getServicos() { return Collections.unmodifiableList(servicos); }
     public List<ItemPeca> getPecas() { return Collections.unmodifiableList(pecas); }
 }

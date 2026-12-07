@@ -96,6 +96,39 @@ class ProdutoEstoqueTest {
     }
 
     @Test
+    void falhaAoConfirmarBaixaComQuantidadeMenorOuIgualAZero() {
+        ProdutoEstoque produto = criarProdutoPadrao();
+        produto.reservar(2);
+
+        assertThatThrownBy(() -> produto.confirmarBaixa(0))
+                .isInstanceOf(RegraNegocioException.class)
+                .hasMessage("Quantidade de baixa deve ser maior que zero.");
+
+        assertThatThrownBy(() -> produto.confirmarBaixa(-1))
+                .isInstanceOf(RegraNegocioException.class)
+                .hasMessage("Quantidade de baixa deve ser maior que zero.");
+
+        assertThat(produto.getQuantidadeReservada()).isEqualTo(2);
+    }
+
+    @Test
+    void falhaAoCancelarReservaComQuantidadeMenorOuIgualAZero() {
+        ProdutoEstoque produto = criarProdutoPadrao();
+        produto.reservar(2);
+
+        assertThatThrownBy(() -> produto.cancelarReserva(0))
+                .isInstanceOf(RegraNegocioException.class)
+                .hasMessage("Quantidade de devolução da reserva deve ser maior que zero.");
+
+        assertThatThrownBy(() -> produto.cancelarReserva(-2))
+                .isInstanceOf(RegraNegocioException.class)
+                .hasMessage("Quantidade de devolução da reserva deve ser maior que zero.");
+
+        assertThat(produto.getQuantidadeDisponivel()).isEqualTo(8);
+        assertThat(produto.getQuantidadeReservada()).isEqualTo(2);
+    }
+
+    @Test
     void cancelaReservaEVoltaParaODisponivel() {
         ProdutoEstoque produto = criarProdutoPadrao();
         produto.reservar(5);

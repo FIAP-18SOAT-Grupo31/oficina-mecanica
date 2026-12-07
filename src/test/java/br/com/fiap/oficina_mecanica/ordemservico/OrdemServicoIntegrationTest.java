@@ -804,7 +804,7 @@ class OrdemServicoIntegrationTest {
 
         mvc.perform(patch("/api/orcamentos/" + orcamentoId + "/aprovar").with(jwtAtendente())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"servicosAprovados\":[],\"pecasAprovadas\":[]}"))
+                        .content("{\"servicosRecusados\":[\"" + servicoId + "\"],\"pecasRecusadas\":[]}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("REJEITADO"));
 

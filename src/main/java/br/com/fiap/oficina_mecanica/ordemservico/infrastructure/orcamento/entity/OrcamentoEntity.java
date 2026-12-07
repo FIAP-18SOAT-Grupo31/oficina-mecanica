@@ -10,6 +10,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -48,9 +49,14 @@ public class OrcamentoEntity {
     @JoinColumn(name = "orcamento_id")
     private List<ItemPecaEntity> pecas = new ArrayList<>();
 
+    @Version
+    @Column(name = "versao", nullable = false)
+    private Long versao;
+
     protected OrcamentoEntity() {}
 
-    public OrcamentoEntity(UUID id, UUID ordemServicoId, BigDecimal valorTotal, StatusOrcamento status, LocalDateTime dataCriacao, LocalDateTime dataValidade) {
+    public OrcamentoEntity(UUID id, UUID ordemServicoId, BigDecimal valorTotal, StatusOrcamento status, LocalDateTime dataCriacao, LocalDateTime dataValidade, Long versao) {
+        this.versao = versao;
         this.id = id;
         this.ordemServicoId = ordemServicoId;
         this.valorTotal = valorTotal;
@@ -67,6 +73,7 @@ public class OrcamentoEntity {
     public LocalDateTime getDataValidade() { return dataValidade; }
     public List<ItemServicoEntity> getServicos() { return servicos; }
     public List<ItemPecaEntity> getPecas() { return pecas; }
+    public Long getVersao() { return versao; }
 
     public void setOrdemServicoId(UUID ordemServicoId) { this.ordemServicoId = ordemServicoId; }
     public void setValorTotal(BigDecimal valorTotal) { this.valorTotal = valorTotal; }

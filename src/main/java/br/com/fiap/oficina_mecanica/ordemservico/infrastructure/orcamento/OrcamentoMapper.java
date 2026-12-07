@@ -1,8 +1,8 @@
 package br.com.fiap.oficina_mecanica.ordemservico.infrastructure.orcamento;
 
-import br.com.fiap.oficina_mecanica.ordemservico.domain.orcamento.Orcamento;
 import br.com.fiap.oficina_mecanica.ordemservico.domain.orcamento.ItemPeca;
 import br.com.fiap.oficina_mecanica.ordemservico.domain.orcamento.ItemServico;
+import br.com.fiap.oficina_mecanica.ordemservico.domain.orcamento.Orcamento;
 import br.com.fiap.oficina_mecanica.ordemservico.infrastructure.orcamento.entity.ItemPecaEntity;
 import br.com.fiap.oficina_mecanica.ordemservico.infrastructure.orcamento.entity.ItemServicoEntity;
 import br.com.fiap.oficina_mecanica.ordemservico.infrastructure.orcamento.entity.OrcamentoEntity;
@@ -20,7 +20,8 @@ public class OrcamentoMapper {
                 dominio.calcularValorTotal(),
                 dominio.getStatus(),
                 dominio.getDataCriacao(),
-                dominio.getDataValidade()
+                dominio.getDataValidade(),
+                dominio.getVersao()
         );
 
         List<ItemServicoEntity> servicosEntity = dominio.getServicos().stream()
@@ -52,7 +53,8 @@ public class OrcamentoMapper {
                 entity.getDataValidade(),
                 entity.getStatus(),
                 servicos,
-                pecas
+                pecas,
+                entity.getVersao()
         );
     }
 
