@@ -14,9 +14,11 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.math.BigDecimal;
+import java.sql.Timestamp;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -235,6 +237,116 @@ class OrcamentoEstoqueIntegrationTest {
         assertThat(statusOrcamento).isEqualTo("PENDENTE");
         assertSaldo(filtroId, 7, 3);
         assertSaldo(pastilhaId, 3, 2);
+    }
+
+    private String codigoAcessoDoOrcamento(String orcamentoId) {
+        return jdbc.queryForObject("SELECT os.codigo_acesso FROM ordens_servico os "
+                + "JOIN orcamentos o ON o.ordem_servico_id = os.id WHERE o.id = ?", String.class, UUID.fromString(orcamentoId));
+    }
+
+    private int transicoesDaOrdem(String orcamentoId) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM historico_status_ordem_servico h "
+                + "JOIN orcamentos o ON o.ordem_servico_id = h.ordem_servico_id WHERE o.id = ?", Integer.class, UUID.fromString(orcamentoId));
+    }
+
+    private ResultActions aprovarPeloCliente(String orcamentoId, String recusas) throws Exception {
+        return mvc.perform(post("/api/publico/orcamentos/" + orcamentoId + "/aprovar")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"cpf\":\"" + documento + "\",\"codigoAcesso\":\"" + codigoAcessoDoOrcamento(orcamentoId) + "\""
+                        + recusas + "}"));
+    }
+
+    private ResultActions rejeitarPeloCliente(String orcamentoId) throws Exception {
+        return mvc.perform(post("/api/publico/orcamentos/" + orcamentoId + "/rejeitar")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"cpf\":\"" + documento + "\",\"codigoAcesso\":\"" + codigoAcessoDoOrcamento(orcamentoId) + "\"}"));
+    }
+
+    @Test
+    void clienteReenviandoAMesmaAprovacaoParcialRecebe200ComOEstadoAtualSemMexerNoEstoque() throws Exception {
+        String orcamentoId = gerarOrcamentoComFiltroEPastilha();
+        String recusaPastilha = ",\"pecasRecusadas\":[\"" + pastilhaId + "\"]";
+        aprovarPeloCliente(orcamentoId, recusaPastilha).andExpect(status().isOk());
+        int transicoes = transicoesDaOrdem(orcamentoId);
+
+        aprovarPeloCliente(orcamentoId, recusaPastilha)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("APROVADO_PARCIALMENTE"))
+                .andExpect(jsonPath("$.pecas.length()").value(1))
+                .andExpect(jsonPath("$.valorTotal").value(320.00));
+
+        assertThat(transicoesDaOrdem(orcamentoId)).isEqualTo(transicoes);
+        assertSaldo(filtroId, 7, 0);
+        assertSaldo(pastilhaId, 5, 0);
+    }
+
+    @Test
+    void aprovarComSelecaoDiferenteDaJaRegistradaVolta409() throws Exception {
+        String orcamentoId = gerarOrcamentoComFiltroEPastilha();
+        aprovarPeloCliente(orcamentoId, ",\"pecasRecusadas\":[\"" + pastilhaId + "\"]").andExpect(status().isOk());
+
+        aprovarPeloCliente(orcamentoId, ",\"pecasRecusadas\":[\"" + filtroId + "\"]")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.erro").value("Conflito de Dados"));
+        mvc.perform(patch("/api/orcamentos/" + orcamentoId + "/aprovar").with(jwtAtendente()))
+                .andExpect(status().isConflict());
+
+        assertSaldo(filtroId, 7, 0);
+        assertSaldo(pastilhaId, 5, 0);
+    }
+
+    @Test
+    void reenviarARejeicaoVolta200EAprovarDepoisVolta409() throws Exception {
+        String orcamentoId = gerarOrcamentoComFiltroEPastilha();
+        mvc.perform(patch("/api/orcamentos/" + orcamentoId + "/rejeitar").with(jwtAtendente()))
+                .andExpect(status().isOk());
+        int transicoes = transicoesDaOrdem(orcamentoId);
+
+        rejeitarPeloCliente(orcamentoId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("REJEITADO"));
+        mvc.perform(patch("/api/orcamentos/" + orcamentoId + "/aprovar").with(jwtAtendente()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.mensagem").value(
+                        "O orçamento já foi rejeitado e a aprovação enviada é diferente da decisão registrada."));
+
+        assertThat(transicoesDaOrdem(orcamentoId)).isEqualTo(transicoes);
+        assertSaldo(filtroId, 10, 0);
+        assertSaldo(pastilhaId, 5, 0);
+    }
+
+    @Test
+    void rejeitarOQueFoiAprovadoVolta409SemDevolverAsPecas() throws Exception {
+        String orcamentoId = gerarOrcamentoComFiltroEPastilha();
+        aprovarPeloCliente(orcamentoId, "").andExpect(status().isOk());
+
+        rejeitarPeloCliente(orcamentoId)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.mensagem").value("O orçamento já foi aprovado e não pode ser rejeitado."));
+
+        String statusOrcamento = jdbc.queryForObject("SELECT status FROM orcamentos WHERE id = ?",
+                String.class, UUID.fromString(orcamentoId));
+        assertThat(statusOrcamento).isEqualTo("APROVADO");
+        assertSaldo(filtroId, 7, 0);
+        assertSaldo(pastilhaId, 3, 0);
+    }
+
+    @Test
+    void reenviarAAprovacaoDeOrcamentoExpiradoContinuaVoltando422() throws Exception {
+        String orcamentoId = gerarOrcamentoComFiltroEPastilha();
+        jdbc.update("UPDATE orcamentos SET data_validade = ? WHERE id = ?",
+                Timestamp.valueOf("2020-01-01 00:00:00"), UUID.fromString(orcamentoId));
+        mvc.perform(patch("/api/orcamentos/" + orcamentoId + "/aprovar").with(jwtAtendente()))
+                .andExpect(status().is(422));
+        int transicoes = transicoesDaOrdem(orcamentoId);
+
+        mvc.perform(patch("/api/orcamentos/" + orcamentoId + "/aprovar").with(jwtAtendente()))
+                .andExpect(status().is(422))
+                .andExpect(jsonPath("$.mensagem").value("O orçamento está expirado e não pode ser aprovado."));
+
+        assertThat(transicoesDaOrdem(orcamentoId)).isEqualTo(transicoes);
+        assertSaldo(filtroId, 10, 0);
+        assertSaldo(pastilhaId, 5, 0);
     }
 
     @Test

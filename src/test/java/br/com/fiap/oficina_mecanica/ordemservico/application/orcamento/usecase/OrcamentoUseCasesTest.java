@@ -4,10 +4,12 @@ import br.com.fiap.oficina_mecanica.compartilhado.application.PublicadorEventos;
 import br.com.fiap.oficina_mecanica.compartilhado.domain.Horario;
 import br.com.fiap.oficina_mecanica.compartilhado.domain.Pagina;
 import br.com.fiap.oficina_mecanica.compartilhado.domain.Paginacao;
+import br.com.fiap.oficina_mecanica.compartilhado.domain.exception.ConflitoException;
 import br.com.fiap.oficina_mecanica.compartilhado.domain.exception.RecursoNaoEncontradoException;
 import br.com.fiap.oficina_mecanica.compartilhado.domain.exception.RegraNegocioException;
 import br.com.fiap.oficina_mecanica.estoque.domain.ProdutoEstoque;
 import br.com.fiap.oficina_mecanica.estoque.domain.ProdutoEstoqueRepository;
+import br.com.fiap.oficina_mecanica.estoque.infrastructure.ReservaDePecasAdapter;
 import br.com.fiap.oficina_mecanica.ordemservico.application.orcamento.dto.AprovacaoClienteInput;
 import br.com.fiap.oficina_mecanica.ordemservico.application.orcamento.dto.AprovacaoInput;
 import br.com.fiap.oficina_mecanica.ordemservico.application.orcamento.dto.GerarOrcamentoInput;
@@ -84,10 +86,11 @@ class OrcamentoUseCasesTest {
 
     @BeforeEach
     void setup() {
-        gerarOrcamento = new GerarOrcamentoUseCase(repository, publicador, osRepository, estoqueRepository,
+        ReservaDePecas reservaDePecas = new ReservaDePecasAdapter(estoqueRepository);
+        gerarOrcamento = new GerarOrcamentoUseCase(repository, publicador, osRepository, reservaDePecas,
                 servicoRepository);
-        aprovarOrcamento = new AprovarOrcamentoUseCase(repository, osRepository, estoqueRepository, publicador);
-        rejeitarOrcamento = new RejeitarOrcamentoUseCase(repository, osRepository, estoqueRepository, publicador);
+        aprovarOrcamento = new AprovarOrcamentoUseCase(repository, osRepository, reservaDePecas, publicador);
+        rejeitarOrcamento = new RejeitarOrcamentoUseCase(repository, osRepository, reservaDePecas, publicador);
         buscarOrcamento = new BuscarOrcamentoUseCase(repository);
         aprovarOrcamentoCliente = new AprovarOrcamentoClienteUseCase(repository, verificadorAcesso, aprovarOrcamento);
         rejeitarOrcamentoCliente = new RejeitarOrcamentoClienteUseCase(repository, verificadorAcesso, rejeitarOrcamento);
@@ -437,14 +440,204 @@ class OrcamentoUseCasesTest {
         assertThat(avisosOrdem).isEmpty();
     }
 
+    private OrcamentoOutput gerarComServicoEFiltro() {
+        return gerarOrcamento.execute(entrada(
+                List.of(new ItemServicoInput(servicoCatalogoId)),
+                List.of(new ItemPecaInput(pecaComEstoqueId, "Filtro de Óleo", 2, new BigDecimal("40.00")))));
+    }
+
+    private void assertSaldoFiltro(int disponivel, int reservada) {
+        ProdutoEstoque estoque = estoqueRepository.buscarPorId(pecaComEstoqueId).orElseThrow();
+        assertThat(estoque.getQuantidadeDisponivel()).isEqualTo(disponivel);
+        assertThat(estoque.getQuantidadeReservada()).isEqualTo(reservada);
+    }
+
     @Test
-    void aprovarDeNovoUmOrcamentoJaAprovadoFalhaSemNovoAviso() {
-        OrcamentoOutput gerado = gerarOrcamento.execute(entrada(List.of(), List.of()));
-        aprovarOrcamento.execute(gerado.id(), null);
+    void reenviarAMesmaAprovacaoTotalDevolveOEstadoAtualSemNovoAvisoNemNovaBaixa() {
+        OrcamentoOutput gerado = gerarComServicoEFiltro();
+        OrcamentoOutput primeira = aprovarOrcamento.execute(gerado.id(), null);
+
+        OrcamentoOutput repetida = aprovarOrcamento.execute(gerado.id(), new AprovacaoInput(List.of(), List.of()));
+
+        assertThat(repetida).isEqualTo(primeira);
+        assertThat(avisosOrdem).containsExactly("APROVADA");
+        assertSaldoFiltro(8, 0);
+    }
+
+    @Test
+    void reenviarAMesmaAprovacaoParcialDevolveOEstadoAtualSemMovimentarEstoque() {
+        OrcamentoOutput gerado = gerarComServicoEFiltro();
+        AprovacaoInput recusaFiltro = new AprovacaoInput(null, List.of(pecaComEstoqueId, pecaComEstoqueId));
+        OrcamentoOutput primeira = aprovarOrcamento.execute(gerado.id(), recusaFiltro);
+
+        OrcamentoOutput repetida = aprovarOrcamento.execute(gerado.id(), new AprovacaoInput(List.of(), List.of(pecaComEstoqueId)));
+
+        assertThat(repetida.status()).isEqualTo(StatusOrcamento.APROVADO_PARCIALMENTE);
+        assertThat(repetida).isEqualTo(primeira);
+        assertThat(avisosOrdem).containsExactly("APROVADA_PARCIALMENTE");
+        assertSaldoFiltro(10, 0);
+    }
+
+    @Test
+    void aprovarComSelecaoDiferenteDaAprovacaoParcialRegistradaConflita() {
+        OrcamentoOutput gerado = gerarComServicoEFiltro();
+        aprovarOrcamento.execute(gerado.id(), new AprovacaoInput(null, List.of(pecaComEstoqueId)));
 
         assertThatThrownBy(() -> aprovarOrcamento.execute(gerado.id(), null))
-                .isInstanceOf(RegraNegocioException.class);
+                .isInstanceOf(ConflitoException.class)
+                .hasMessageContaining("aprovado parcialmente");
+        assertThatThrownBy(() -> aprovarOrcamento.execute(gerado.id(), new AprovacaoInput(List.of(servicoCatalogoId), null)))
+                .isInstanceOf(ConflitoException.class);
 
+        assertThat(repository.buscarPorId(gerado.id()).orElseThrow().getStatus())
+                .isEqualTo(StatusOrcamento.APROVADO_PARCIALMENTE);
+        assertThat(avisosOrdem).containsExactly("APROVADA_PARCIALMENTE");
+        assertSaldoFiltro(10, 0);
+    }
+
+    @Test
+    void aprovarComRecusaParcialDepoisDaAprovacaoTotalConflita() {
+        OrcamentoOutput gerado = gerarComServicoEFiltro();
+        aprovarOrcamento.execute(gerado.id(), null);
+
+        assertThatThrownBy(() -> aprovarOrcamento.execute(gerado.id(), new AprovacaoInput(null, List.of(pecaComEstoqueId))))
+                .isInstanceOf(ConflitoException.class)
+                .hasMessageContaining("aprovado");
+
+        assertThat(avisosOrdem).containsExactly("APROVADA");
+        assertSaldoFiltro(8, 0);
+    }
+
+    @Test
+    void reenviarAprovacaoQueRecusouTudoDevolveOEstadoAtualEARejeicaoTambemEhAMesmaDecisao() {
+        OrcamentoOutput gerado = gerarComServicoEFiltro();
+        AprovacaoInput recusaTudo = new AprovacaoInput(List.of(servicoCatalogoId), List.of(pecaComEstoqueId));
+        aprovarOrcamento.execute(gerado.id(), recusaTudo);
+
+        OrcamentoOutput repetida = aprovarOrcamento.execute(gerado.id(), recusaTudo);
+        OrcamentoOutput rejeicao = rejeitarOrcamento.execute(gerado.id());
+
+        assertThat(repetida.status()).isEqualTo(StatusOrcamento.REJEITADO);
+        assertThat(rejeicao.status()).isEqualTo(StatusOrcamento.REJEITADO);
+        assertThat(avisosOrdem).containsExactly("RECUSADA");
+        assertSaldoFiltro(10, 0);
+    }
+
+    @Test
+    void aprovarRecusandoTudoDepoisDeRejeitarEhAMesmaDecisao() {
+        OrcamentoOutput gerado = gerarComServicoEFiltro();
+        rejeitarOrcamento.execute(gerado.id());
+
+        OrcamentoOutput repetida = aprovarOrcamento.execute(gerado.id(),
+                new AprovacaoInput(List.of(servicoCatalogoId), List.of(pecaComEstoqueId)));
+
+        assertThat(repetida.status()).isEqualTo(StatusOrcamento.REJEITADO);
+        assertThat(avisosOrdem).containsExactly("RECUSADA");
+        assertSaldoFiltro(10, 0);
+    }
+
+    @Test
+    void aprovarOQueFoiRejeitadoConflitaSemMexerNoEstoque() {
+        OrcamentoOutput gerado = gerarComServicoEFiltro();
+        rejeitarOrcamento.execute(gerado.id());
+
+        assertThatThrownBy(() -> aprovarOrcamento.execute(gerado.id(), null))
+                .isInstanceOf(ConflitoException.class)
+                .hasMessageContaining("rejeitado");
+        assertThatThrownBy(() -> aprovarOrcamento.execute(gerado.id(), new AprovacaoInput(null, List.of(pecaComEstoqueId))))
+                .isInstanceOf(ConflitoException.class);
+
+        assertThat(osRepository.buscarPorId(ordemServicoIdFixa).orElseThrow().getStatus())
+                .isEqualTo(StatusOrdemServico.RECUSADA);
+        assertThat(avisosOrdem).containsExactly("RECUSADA");
+        assertSaldoFiltro(10, 0);
+    }
+
+    @Test
+    void reenviarARejeicaoDevolveOEstadoAtualSemNovoAvisoNemNovaDevolucao() {
+        OrcamentoOutput gerado = gerarComServicoEFiltro();
+        OrcamentoOutput primeira = rejeitarOrcamento.execute(gerado.id());
+
+        OrcamentoOutput repetida = rejeitarOrcamento.execute(gerado.id());
+
+        assertThat(repetida).isEqualTo(primeira);
+        assertThat(avisosOrdem).containsExactly("RECUSADA");
+        assertSaldoFiltro(10, 0);
+    }
+
+    @Test
+    void rejeitarOQueFoiAprovadoConflitaSemMexerNoEstoque() {
+        OrcamentoOutput gerado = gerarComServicoEFiltro();
+        aprovarOrcamento.execute(gerado.id(), null);
+
+        assertThatThrownBy(() -> rejeitarOrcamento.execute(gerado.id()))
+                .isInstanceOf(ConflitoException.class)
+                .hasMessageContaining("não pode ser rejeitado");
+
+        assertThat(osRepository.buscarPorId(ordemServicoIdFixa).orElseThrow().getStatus())
+                .isEqualTo(StatusOrdemServico.APROVADA);
+        assertThat(avisosOrdem).containsExactly("APROVADA");
+        assertSaldoFiltro(8, 0);
+    }
+
+    @Test
+    void reenvioComItemQueNaoPertenceAoOrcamentoContinuaSendo422() {
+        OrcamentoOutput gerado = gerarComServicoEFiltro();
+        aprovarOrcamento.execute(gerado.id(), new AprovacaoInput(null, List.of(pecaComEstoqueId)));
+        UUID pecaDeOutroOrcamento = UUID.randomUUID();
+
+        assertThatThrownBy(() -> aprovarOrcamento.execute(gerado.id(), new AprovacaoInput(null, List.of(pecaDeOutroOrcamento))))
+                .isInstanceOf(RegraNegocioException.class)
+                .hasMessageContaining("não pertence ao orçamento");
+    }
+
+    @Test
+    void decidirDeNovoUmOrcamentoExpiradoContinuaSendo422SemNovoAvisoNemDevolucao() {
+        ProdutoEstoque produto = estoqueRepository.buscarPorId(pecaComEstoqueId).orElseThrow();
+        produto.reservar(3);
+        estoqueRepository.salvar(produto);
+        OrdemServico os = osRepository.buscarPorId(ordemServicoIdFixa).orElseThrow();
+        UUID orcamentoId = UUID.randomUUID();
+        Orcamento vencido = new Orcamento(orcamentoId, ordemServicoIdFixa, Horario.agora().minusDays(10),
+                Horario.agora().minusDays(3), StatusOrcamento.PENDENTE, List.of(),
+                List.of(new ItemPeca(pecaComEstoqueId, "Filtro de Óleo", 3, new BigDecimal("40.00"))));
+        os.anexarOrcamento(vencido);
+        osRepository.salvar(os);
+        repository.salvar(vencido);
+        assertThatThrownBy(() -> aprovarOrcamento.execute(orcamentoId, null)).isInstanceOf(OrcamentoExpiradoException.class);
+
+        assertThatThrownBy(() -> aprovarOrcamento.execute(orcamentoId, null))
+                .isInstanceOf(RegraNegocioException.class)
+                .hasMessage("O orçamento está expirado e não pode ser aprovado.");
+        assertThatThrownBy(() -> rejeitarOrcamento.execute(orcamentoId))
+                .isInstanceOf(RegraNegocioException.class)
+                .hasMessage("O orçamento está expirado e não pode ser rejeitado.");
+
+        assertThat(repository.buscarPorId(orcamentoId).orElseThrow().getStatus()).isEqualTo(StatusOrcamento.EXPIRADO);
+        assertThat(avisosOrdem).containsExactly("RECUSADA");
+        assertSaldoFiltro(10, 0);
+    }
+
+    @Test
+    void clienteReenviandoAMesmaAprovacaoRecebeOEstadoAtual() {
+        OrcamentoOutput gerado = gerarComServicoEFiltro();
+        AprovacaoClienteInput input = new AprovacaoClienteInput("12345678900", "SENHA123", null, List.of(pecaComEstoqueId));
+        OrcamentoOutput primeira = aprovarOrcamentoCliente.execute(gerado.id(), input);
+
+        OrcamentoOutput repetida = aprovarOrcamentoCliente.execute(gerado.id(), input);
+
+        assertThat(repetida).isEqualTo(primeira);
+        assertThat(avisosOrdem).containsExactly("APROVADA_PARCIALMENTE");
+        assertSaldoFiltro(10, 0);
+    }
+
+    @Test
+    void clienteRejeitandoOQueAprovouConflita() {
+        OrcamentoOutput gerado = gerarComServicoEFiltro();
+        aprovarOrcamentoCliente.execute(gerado.id(), new AprovacaoClienteInput("12345678900", "SENHA123", null, null));
+
+        assertThatThrownBy(() -> rejeitarOrcamentoCliente.execute(gerado.id(), "12345678900", "SENHA123"))
+                .isInstanceOf(ConflitoException.class);
         assertThat(avisosOrdem).containsExactly("APROVADA");
     }
 

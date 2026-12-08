@@ -1,6 +1,11 @@
 package br.com.fiap.oficina_mecanica.ordemservico.infrastructure.orcamento.entity;
 
-import jakarta.persistence.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
 import java.util.UUID;
@@ -25,13 +30,17 @@ public class ItemPecaEntity {
     @Column(name = "valor_unitario", nullable = false)
     private BigDecimal valorUnitario;
 
+    @Column(nullable = false)
+    private boolean recusado;
+
     protected ItemPecaEntity() {}
 
-    public ItemPecaEntity(UUID produtoEstoqueId, String nomePeca, Integer quantidade, BigDecimal valorUnitario) {
+    public ItemPecaEntity(UUID produtoEstoqueId, String nomePeca, Integer quantidade, BigDecimal valorUnitario, boolean recusado) {
         this.produtoEstoqueId = produtoEstoqueId;
         this.nomePeca = nomePeca;
         this.quantidade = quantidade;
         this.valorUnitario = valorUnitario;
+        this.recusado = recusado;
     }
 
     public UUID getId() { return id; }
@@ -39,4 +48,5 @@ public class ItemPecaEntity {
     public String getNomePeca() { return nomePeca; }
     public Integer getQuantidade() { return quantidade; }
     public BigDecimal getValorUnitario() { return valorUnitario; }
+    public boolean isRecusado() { return recusado; }
 }

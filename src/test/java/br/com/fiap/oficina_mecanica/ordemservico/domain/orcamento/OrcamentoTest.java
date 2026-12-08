@@ -1,6 +1,7 @@
 package br.com.fiap.oficina_mecanica.ordemservico.domain.orcamento;
 
 import br.com.fiap.oficina_mecanica.compartilhado.domain.Horario;
+import br.com.fiap.oficina_mecanica.compartilhado.domain.exception.ConflitoException;
 import br.com.fiap.oficina_mecanica.compartilhado.domain.exception.RegraNegocioException;
 import org.junit.jupiter.api.Test;
 
@@ -196,6 +197,133 @@ class OrcamentoTest {
                 .hasMessageContaining("expirado");
 
         assertThat(orcamento.getStatus()).isEqualTo(StatusOrcamento.EXPIRADO);
+    }
+
+    @Test
+    void aprovacaoParcialGuardaOsItensRecusadosForaDoTotal() {
+        Orcamento orcamento = novoOrcamento(Horario.agora().plusDays(1));
+        ItemServico servicoRecusado = servico("100.00");
+        ItemPeca pecaMantida = peca(1, "50.00");
+        orcamento.adicionarServico(servicoRecusado);
+        orcamento.adicionarPeca(pecaMantida);
+
+        orcamento.aprovar(List.of(servicoRecusado.catalogoServicoId()), null);
+
+        assertThat(orcamento.getServicosRecusados()).containsExactly(servicoRecusado);
+        assertThat(orcamento.getPecasRecusadas()).isEmpty();
+        assertThat(orcamento.getServicos()).isEmpty();
+        assertThat(orcamento.calcularValorTotal()).isEqualByComparingTo("50.00");
+    }
+
+    @Test
+    void pendenteNaoTemDecisaoRegistrada() {
+        Orcamento orcamento = novoOrcamento(Horario.agora().plusDays(1));
+
+        assertThat(orcamento.aprovacaoJaRegistrada(null, null)).isFalse();
+        assertThat(orcamento.rejeicaoJaRegistrada()).isFalse();
+    }
+
+    @Test
+    void mesmaAprovacaoTotalEhReconhecidaComListaAusenteOuVazia() {
+        Orcamento orcamento = novoOrcamento(Horario.agora().plusDays(1));
+        orcamento.adicionarPeca(peca(1, "50.00"));
+        orcamento.aprovar(null, null);
+
+        assertThat(orcamento.aprovacaoJaRegistrada(null, null)).isTrue();
+        assertThat(orcamento.aprovacaoJaRegistrada(List.of(), List.of())).isTrue();
+    }
+
+    @Test
+    void mesmaAprovacaoParcialEhReconhecidaIgnorandoOrdemEDuplicidade() {
+        Orcamento orcamento = novoOrcamento(Horario.agora().plusDays(1));
+        ItemServico servico = servico("100.00");
+        ItemPeca primeira = peca(1, "50.00");
+        ItemPeca segunda = peca(2, "30.00");
+        orcamento.adicionarServico(servico);
+        orcamento.adicionarPeca(primeira);
+        orcamento.adicionarPeca(segunda);
+        orcamento.aprovar(null, List.of(primeira.produtoEstoqueId(), segunda.produtoEstoqueId()));
+
+        boolean repetida = orcamento.aprovacaoJaRegistrada(List.of(),
+                List.of(segunda.produtoEstoqueId(), primeira.produtoEstoqueId(), segunda.produtoEstoqueId()));
+
+        assertThat(repetida).isTrue();
+    }
+
+    @Test
+    void aprovacaoComSelecaoDiferenteDaRegistradaConflita() {
+        Orcamento orcamento = novoOrcamento(Horario.agora().plusDays(1));
+        ItemServico servico = servico("100.00");
+        ItemPeca peca = peca(1, "50.00");
+        orcamento.adicionarServico(servico);
+        orcamento.adicionarPeca(peca);
+        orcamento.aprovar(null, List.of(peca.produtoEstoqueId()));
+
+        assertThatThrownBy(() -> orcamento.aprovacaoJaRegistrada(null, null))
+                .isInstanceOf(ConflitoException.class)
+                .hasMessage("O orçamento já foi aprovado parcialmente e a aprovação enviada é diferente da decisão registrada.");
+        assertThatThrownBy(() -> orcamento.aprovacaoJaRegistrada(List.of(servico.catalogoServicoId()), List.of(peca.produtoEstoqueId())))
+                .isInstanceOf(ConflitoException.class);
+        assertThat(orcamento.getStatus()).isEqualTo(StatusOrcamento.APROVADO_PARCIALMENTE);
+    }
+
+    @Test
+    void rejeicaoEquivaleAAprovacaoQueRecusaTodosOsItens() {
+        Orcamento orcamento = novoOrcamento(Horario.agora().plusDays(1));
+        ItemServico servico = servico("100.00");
+        ItemPeca peca = peca(1, "50.00");
+        orcamento.adicionarServico(servico);
+        orcamento.adicionarPeca(peca);
+        orcamento.rejeitar();
+
+        assertThat(orcamento.rejeicaoJaRegistrada()).isTrue();
+        assertThat(orcamento.aprovacaoJaRegistrada(List.of(servico.catalogoServicoId()), List.of(peca.produtoEstoqueId()))).isTrue();
+        assertThatThrownBy(() -> orcamento.aprovacaoJaRegistrada(null, List.of(peca.produtoEstoqueId())))
+                .isInstanceOf(ConflitoException.class)
+                .hasMessageContaining("rejeitado");
+    }
+
+    @Test
+    void aprovarOrcamentoSemItensQueFoiRejeitadoConflita() {
+        Orcamento orcamento = novoOrcamento(Horario.agora().plusDays(1));
+        orcamento.rejeitar();
+
+        assertThatThrownBy(() -> orcamento.aprovacaoJaRegistrada(null, null)).isInstanceOf(ConflitoException.class);
+    }
+
+    @Test
+    void rejeitarOrcamentoAprovadoConflita() {
+        Orcamento orcamento = novoOrcamento(Horario.agora().plusDays(1));
+        orcamento.aprovar(null, null);
+
+        assertThatThrownBy(orcamento::rejeicaoJaRegistrada)
+                .isInstanceOf(ConflitoException.class)
+                .hasMessage("O orçamento já foi aprovado e não pode ser rejeitado.");
+    }
+
+    @Test
+    void decisaoRepetidaComItemQueNuncaPertenceuAoOrcamentoEhRegraDeNegocio() {
+        Orcamento orcamento = novoOrcamento(Horario.agora().plusDays(1));
+        orcamento.adicionarPeca(peca(1, "50.00"));
+        orcamento.aprovar(null, null);
+        UUID idDesconhecido = UUID.randomUUID();
+
+        assertThatThrownBy(() -> orcamento.aprovacaoJaRegistrada(null, List.of(idDesconhecido)))
+                .isInstanceOf(RegraNegocioException.class)
+                .hasMessage("A peça " + idDesconhecido + " não pertence ao orçamento.");
+    }
+
+    @Test
+    void orcamentoExpiradoNaoAceitaNovaDecisao() {
+        Orcamento orcamento = novoOrcamento(Horario.agora().minusDays(1));
+        orcamento.verificarExpiracao();
+
+        assertThatThrownBy(() -> orcamento.aprovacaoJaRegistrada(null, null))
+                .isInstanceOf(RegraNegocioException.class)
+                .hasMessage("O orçamento está expirado e não pode ser aprovado.");
+        assertThatThrownBy(orcamento::rejeicaoJaRegistrada)
+                .isInstanceOf(RegraNegocioException.class)
+                .hasMessage("O orçamento está expirado e não pode ser rejeitado.");
     }
 
     @Test

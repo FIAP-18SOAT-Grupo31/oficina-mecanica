@@ -1,6 +1,7 @@
 package br.com.fiap.oficina_mecanica.compartilhado.infrastructure.web;
 
 import br.com.fiap.oficina_mecanica.compartilhado.application.exception.NaoAutenticadoException;
+import br.com.fiap.oficina_mecanica.compartilhado.domain.exception.ConflitoException;
 import br.com.fiap.oficina_mecanica.compartilhado.domain.exception.RecursoNaoEncontradoException;
 import br.com.fiap.oficina_mecanica.compartilhado.domain.exception.RegraNegocioException;
 import jakarta.validation.Valid;
@@ -134,6 +135,12 @@ class TratadorGlobalDeExcecoesTest {
     }
 
     @Test
+    void conflitoDeDecisaoVolta409ComAMensagemDaExcecao() throws Exception {
+        confere(mockMvc.perform(get("/teste/conflito")), 409, "Conflito de Dados")
+                .andExpect(jsonPath("$.mensagem").value("O orçamento já foi rejeitado"));
+    }
+
+    @Test
     void violacaoDeIntegridadeVolta409SemExporODetalheDoBanco() throws Exception {
         confere(mockMvc.perform(get("/teste/integridade")), 409, "Conflito de Dados")
                 .andExpect(jsonPath("$.mensagem").value(not(containsString("uk_placa"))));
@@ -206,6 +213,11 @@ class TratadorGlobalDeExcecoesTest {
         @GetMapping("/concorrencia")
         void concorrencia() {
             throw new OptimisticLockingFailureException("registro alterado");
+        }
+
+        @GetMapping("/conflito")
+        void conflito() {
+            throw new ConflitoException("O orçamento já foi rejeitado");
         }
 
         @GetMapping("/integridade")
