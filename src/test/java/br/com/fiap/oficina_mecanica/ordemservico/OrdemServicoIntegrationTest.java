@@ -162,8 +162,14 @@ class OrdemServicoIntegrationTest {
                 .andExpect(jsonPath("$.status").value("APROVADO"));
 
         mvc.perform(patch("/api/orcamentos/" + orcamentoId + "/aprovar").with(jwtAtendente()))
-                .andExpect(status().is(422))
-                .andExpect(jsonPath("$.erro").value("Violação de Regra de Negócio"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("APROVADO"));
+
+        mvc.perform(patch("/api/orcamentos/" + orcamentoId + "/aprovar").with(jwtAtendente())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"servicosRecusados\":[\"" + servicoId + "\"]}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.erro").value("Conflito de Dados"));
     }
 
     @Test

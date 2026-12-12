@@ -1,6 +1,7 @@
 package br.com.fiap.oficina_mecanica.compartilhado.infrastructure.web;
 
 import br.com.fiap.oficina_mecanica.compartilhado.application.exception.NaoAutenticadoException;
+import br.com.fiap.oficina_mecanica.compartilhado.domain.exception.ConflitoException;
 import br.com.fiap.oficina_mecanica.compartilhado.domain.exception.RecursoNaoEncontradoException;
 import br.com.fiap.oficina_mecanica.compartilhado.domain.exception.RegraNegocioException;
 import org.slf4j.Logger;
@@ -38,6 +39,11 @@ public class TratadorGlobalDeExcecoes {
     @ExceptionHandler({RegraNegocioException.class, IllegalStateException.class})
     public ResponseEntity<ErroResposta> tratarRegraDeNegocio(RuntimeException ex) {
         return responder(TipoErro.REGRA_DE_NEGOCIO, ex.getMessage());
+    }
+
+    @ExceptionHandler(ConflitoException.class)
+    public ResponseEntity<ErroResposta> tratarConflito(ConflitoException ex) {
+        return responder(TipoErro.CONFLITO_DE_DADOS, ex.getMessage());
     }
 
     @ExceptionHandler(NaoAutenticadoException.class)

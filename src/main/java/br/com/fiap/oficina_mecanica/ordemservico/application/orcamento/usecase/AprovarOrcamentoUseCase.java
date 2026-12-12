@@ -2,8 +2,6 @@ package br.com.fiap.oficina_mecanica.ordemservico.application.orcamento.usecase;
 
 import br.com.fiap.oficina_mecanica.compartilhado.application.PublicadorEventos;
 import br.com.fiap.oficina_mecanica.compartilhado.domain.exception.RecursoNaoEncontradoException;
-import br.com.fiap.oficina_mecanica.estoque.domain.ProdutoEstoque;
-import br.com.fiap.oficina_mecanica.estoque.domain.ProdutoEstoqueRepository;
 import br.com.fiap.oficina_mecanica.ordemservico.application.orcamento.dto.AprovacaoInput;
 import br.com.fiap.oficina_mecanica.ordemservico.application.orcamento.dto.OrcamentoMapper;
 import br.com.fiap.oficina_mecanica.ordemservico.application.orcamento.dto.OrcamentoOutput;
@@ -26,15 +24,15 @@ public class AprovarOrcamentoUseCase {
 
     private final OrcamentoRepository repository;
     private final OrdemServicoRepository ordemServicoRepository;
-    private final ProdutoEstoqueRepository estoqueRepository;
+    private final ReservaDePecas reservaDePecas;
     private final PublicadorEventos publicador;
 
     public AprovarOrcamentoUseCase(OrcamentoRepository repository, OrdemServicoRepository ordemServicoRepository,
-                                   ProdutoEstoqueRepository estoqueRepository,
+                                   ReservaDePecas reservaDePecas,
                                    PublicadorEventos publicador) {
         this.repository = repository;
         this.ordemServicoRepository = ordemServicoRepository;
-        this.estoqueRepository = estoqueRepository;
+        this.reservaDePecas = reservaDePecas;
         this.publicador = publicador;
     }
 
@@ -43,41 +41,31 @@ public class AprovarOrcamentoUseCase {
         Orcamento orcamento = repository.buscarPorId(orcamentoId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Orçamento não encontrado."));
 
+        List<UUID> servicosRecusados = input != null ? input.servicosRecusados() : null;
+        List<UUID> pecasRecusadas = input != null ? input.pecasRecusadas() : null;
+
+        if (orcamento.aprovacaoJaRegistrada(servicosRecusados, pecasRecusadas)) {
+            return OrcamentoMapper.toOutput(orcamento);
+        }
+
         OrdemServico os = ordemServicoRepository.buscarPorId(orcamento.getOrdemServicoId())
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Ordem de Serviço não encontrada."));
 
         if (orcamento.verificarExpiracao()) {
             repository.salvar(orcamento);
-            orcamento.getPecas().forEach(this::devolverReservaAoEstoque);
-
-            os.recusarOrcamento();
-            ordemServicoRepository.salvar(os);
-            publicador.publicar(new OrdemServicoRecusada(os.getId()));
-
+            reservaDePecas.devolver(orcamento.getPecas());
+            recusar(os);
             throw new OrcamentoExpiradoException();
         }
 
-        List<UUID> servicosRecusados = input != null ? input.servicosRecusados() : null;
-        List<UUID> pecasRecusadasIds = input != null ? input.pecasRecusadas() : null;
-
-        List<ItemPeca> pecasRecusadas = orcamento.aprovar(servicosRecusados, pecasRecusadasIds);
-
+        List<ItemPeca> pecasDevolvidas = orcamento.aprovar(servicosRecusados, pecasRecusadas);
         Orcamento orcamentoSalvo = repository.salvar(orcamento);
 
-        pecasRecusadas.forEach(this::devolverReservaAoEstoque);
-
-        orcamento.getPecas().forEach(item -> {
-            ProdutoEstoque produto = estoqueRepository.buscarPorId(item.produtoEstoqueId())
-                    .orElseThrow(() -> new RecursoNaoEncontradoException("Peça não encontrada: " + item.produtoEstoqueId()));
-
-            produto.confirmarBaixa(item.quantidade());
-            estoqueRepository.salvar(produto);
-        });
+        reservaDePecas.devolver(pecasDevolvidas);
+        reservaDePecas.confirmarBaixa(orcamento.getPecas());
 
         if (orcamento.getStatus() == StatusOrcamento.REJEITADO) {
-            os.recusarOrcamento();
-            ordemServicoRepository.salvar(os);
-            publicador.publicar(new OrdemServicoRecusada(os.getId()));
+            recusar(os);
         } else {
             os.aprovarOrcamento();
             ordemServicoRepository.salvar(os);
@@ -88,10 +76,9 @@ public class AprovarOrcamentoUseCase {
         return OrcamentoMapper.toOutput(orcamentoSalvo);
     }
 
-    private void devolverReservaAoEstoque(ItemPeca item) {
-        ProdutoEstoque produto = estoqueRepository.buscarPorId(item.produtoEstoqueId())
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Peça não encontrada: " + item.produtoEstoqueId()));
-        produto.cancelarReserva(item.quantidade());
-        estoqueRepository.salvar(produto);
+    private void recusar(OrdemServico os) {
+        os.recusarOrcamento();
+        ordemServicoRepository.salvar(os);
+        publicador.publicar(new OrdemServicoRecusada(os.getId()));
     }
 }

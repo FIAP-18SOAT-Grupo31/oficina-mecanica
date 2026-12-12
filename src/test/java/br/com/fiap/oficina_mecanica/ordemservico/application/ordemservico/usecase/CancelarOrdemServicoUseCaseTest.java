@@ -4,8 +4,7 @@ import br.com.fiap.oficina_mecanica.compartilhado.application.PublicadorEventos;
 import br.com.fiap.oficina_mecanica.compartilhado.domain.Horario;
 import br.com.fiap.oficina_mecanica.compartilhado.domain.exception.RecursoNaoEncontradoException;
 import br.com.fiap.oficina_mecanica.compartilhado.domain.exception.RegraNegocioException;
-import br.com.fiap.oficina_mecanica.estoque.domain.ProdutoEstoque;
-import br.com.fiap.oficina_mecanica.estoque.domain.ProdutoEstoqueRepository;
+import br.com.fiap.oficina_mecanica.ordemservico.application.orcamento.usecase.ReservaDePecas;
 import br.com.fiap.oficina_mecanica.ordemservico.domain.evento.OrdemServicoCancelada;
 import br.com.fiap.oficina_mecanica.ordemservico.domain.orcamento.ItemPeca;
 import br.com.fiap.oficina_mecanica.ordemservico.domain.orcamento.Orcamento;
@@ -29,6 +28,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -44,7 +44,7 @@ class CancelarOrdemServicoUseCaseTest {
     private OrcamentoRepository orcamentoRepository;
 
     @Mock
-    private ProdutoEstoqueRepository estoqueRepository;
+    private ReservaDePecas reservaDePecas;
 
     @Mock
     private PublicadorEventos publicador;
@@ -77,28 +77,22 @@ class CancelarOrdemServicoUseCaseTest {
         assertThat(ordem.getStatus()).isEqualTo(StatusOrdemServico.CANCELADA);
         verify(repository).salvar(ordem);
         verify(publicador).publicar(new OrdemServicoCancelada(ordemId));
-        verifyNoInteractions(orcamentoRepository, estoqueRepository);
+        verifyNoInteractions(orcamentoRepository, reservaDePecas);
     }
 
     @Test
     void cancelarComOrcamentoPendenteRejeitaOOrcamentoELiberaAsReservas() {
-        UUID produtoId = UUID.randomUUID();
-        ProdutoEstoque produto = new ProdutoEstoque(produtoId, "Filtro de óleo", 10, new BigDecimal("40.00"));
-        produto.reservar(3);
-        Orcamento pendente = orcamento(StatusOrcamento.PENDENTE,
-                List.of(new ItemPeca(produtoId, "Filtro de óleo", 3, new BigDecimal("40.00"))));
+        ItemPeca filtro = new ItemPeca(UUID.randomUUID(), "Filtro de óleo", 3, new BigDecimal("40.00"));
+        Orcamento pendente = orcamento(StatusOrcamento.PENDENTE, List.of(filtro));
         OrdemServico ordem = ordem(StatusOrdemServico.AGUARDANDO_APROVACAO, List.of(pendente));
         when(repository.buscarPorId(ordemId)).thenReturn(Optional.of(ordem));
-        when(estoqueRepository.buscarPorId(produtoId)).thenReturn(Optional.of(produto));
 
         useCase.execute(ordemId);
 
         assertThat(ordem.getStatus()).isEqualTo(StatusOrdemServico.CANCELADA);
         assertThat(pendente.getStatus()).isEqualTo(StatusOrcamento.REJEITADO);
-        assertThat(produto.getQuantidadeReservada()).isZero();
-        assertThat(produto.getQuantidadeDisponivel()).isEqualTo(10);
         verify(orcamentoRepository).salvar(pendente);
-        verify(estoqueRepository).salvar(produto);
+        verify(reservaDePecas).devolver(List.of(filtro));
         verify(repository).salvar(ordem);
         verify(publicador).publicar(new OrdemServicoCancelada(ordemId));
     }
@@ -113,7 +107,7 @@ class CancelarOrdemServicoUseCaseTest {
 
         assertThat(expirado.getStatus()).isEqualTo(StatusOrcamento.EXPIRADO);
         verify(orcamentoRepository, never()).salvar(any());
-        verifyNoInteractions(estoqueRepository);
+        verifyNoInteractions(reservaDePecas);
     }
 
     @Test
@@ -135,7 +129,7 @@ class CancelarOrdemServicoUseCaseTest {
         assertThatThrownBy(() -> useCase.execute(ordemId)).isInstanceOf(RegraNegocioException.class);
 
         verify(repository, never()).salvar(any());
-        verifyNoInteractions(orcamentoRepository, estoqueRepository, publicador);
+        verifyNoInteractions(orcamentoRepository, reservaDePecas, publicador);
     }
 
     @Test
@@ -150,12 +144,11 @@ class CancelarOrdemServicoUseCaseTest {
 
     @Test
     void pecaInexistenteNoEstoqueInterrompeOCancelamento() {
-        UUID produtoId = UUID.randomUUID();
         Orcamento pendente = orcamento(StatusOrcamento.PENDENTE,
-                List.of(new ItemPeca(produtoId, "Filtro", 1, new BigDecimal("40.00"))));
+                List.of(new ItemPeca(UUID.randomUUID(), "Filtro", 1, new BigDecimal("40.00"))));
         when(repository.buscarPorId(ordemId))
                 .thenReturn(Optional.of(ordem(StatusOrdemServico.AGUARDANDO_APROVACAO, List.of(pendente))));
-        when(estoqueRepository.buscarPorId(produtoId)).thenReturn(Optional.empty());
+        doThrow(new RecursoNaoEncontradoException("Peça não encontrada no estoque.")).when(reservaDePecas).devolver(any());
 
         assertThatThrownBy(() -> useCase.execute(ordemId)).isInstanceOf(RecursoNaoEncontradoException.class);
         verify(repository, never()).salvar(any());

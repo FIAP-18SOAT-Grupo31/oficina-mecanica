@@ -8,7 +8,9 @@ import br.com.fiap.oficina_mecanica.ordemservico.infrastructure.orcamento.entity
 import br.com.fiap.oficina_mecanica.ordemservico.infrastructure.orcamento.entity.OrcamentoEntity;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 
 @Component
 public class OrcamentoMapper {
@@ -24,38 +26,56 @@ public class OrcamentoMapper {
                 dominio.getVersao()
         );
 
-        List<ItemServicoEntity> servicosEntity = dominio.getServicos().stream()
-                .map(s -> new ItemServicoEntity(s.catalogoServicoId(), s.descricao(), s.valorMaoDeObra()))
+        List<ItemServicoEntity> servicosEntity = Stream.concat(
+                        dominio.getServicos().stream().map(s -> toServicoEntity(s, false)),
+                        dominio.getServicosRecusados().stream().map(s -> toServicoEntity(s, true)))
                 .toList();
-        entity.setServicos(servicosEntity);
+        entity.setServicos(new ArrayList<>(servicosEntity));
 
-        List<ItemPecaEntity> pecasEntity = dominio.getPecas().stream()
-                .map(p -> new ItemPecaEntity(p.produtoEstoqueId(), p.nomePeca(), p.quantidade(), p.valorUnitario()))
+        List<ItemPecaEntity> pecasEntity = Stream.concat(
+                        dominio.getPecas().stream().map(p -> toPecaEntity(p, false)),
+                        dominio.getPecasRecusadas().stream().map(p -> toPecaEntity(p, true)))
                 .toList();
-        entity.setPecas(pecasEntity);
+        entity.setPecas(new ArrayList<>(pecasEntity));
 
         return entity;
     }
 
     public Orcamento toDomain(OrcamentoEntity entity) {
-        List<ItemServico> servicos = entity.getServicos().stream()
-                .map(this::toServicoDomain)
-                .toList();
-
-        List<ItemPeca> pecas = entity.getPecas().stream()
-                .map(this::toPecaDomain)
-                .toList();
-
         return new Orcamento(
                 entity.getId(),
                 entity.getOrdemServicoId(),
                 entity.getDataCriacao(),
                 entity.getDataValidade(),
                 entity.getStatus(),
-                servicos,
-                pecas,
+                servicos(entity, false),
+                pecas(entity, false),
+                servicos(entity, true),
+                pecas(entity, true),
                 entity.getVersao()
         );
+    }
+
+    private List<ItemServico> servicos(OrcamentoEntity entity, boolean recusados) {
+        return entity.getServicos().stream()
+                .filter(s -> s.isRecusado() == recusados)
+                .map(this::toServicoDomain)
+                .toList();
+    }
+
+    private List<ItemPeca> pecas(OrcamentoEntity entity, boolean recusadas) {
+        return entity.getPecas().stream()
+                .filter(p -> p.isRecusado() == recusadas)
+                .map(this::toPecaDomain)
+                .toList();
+    }
+
+    private ItemServicoEntity toServicoEntity(ItemServico servico, boolean recusado) {
+        return new ItemServicoEntity(servico.catalogoServicoId(), servico.descricao(), servico.valorMaoDeObra(), recusado);
+    }
+
+    private ItemPecaEntity toPecaEntity(ItemPeca peca, boolean recusada) {
+        return new ItemPecaEntity(peca.produtoEstoqueId(), peca.nomePeca(), peca.quantidade(), peca.valorUnitario(), recusada);
     }
 
     private ItemServico toServicoDomain(ItemServicoEntity entity) {
