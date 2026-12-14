@@ -47,7 +47,7 @@ Todas as rotas de `/api`, menos `/api/auth/**` e `/api/publico/**`, exigem JWT c
 | Abrir OS | RF01, RF02 | `POST /api/ordens-servico` | `OrdemServicoIntegrationTest`, `CriarOrdemServicoUseCaseTest` |
 | Gerar orçamento | RF03, RF04, RNF04 | `POST /api/orcamentos` | `OrcamentoUseCasesTest` |
 | Aprovar ou rejeitar orçamento | RF06 | `POST /api/publico/orcamentos/{id}/aprovar` e `/rejeitar` | `OrcamentoUseCasesTest`, `OrdemServicoIntegrationTest` |
-| Acompanhar OS | RF08 | `POST /api/publico/ordens-servico/{id}/consultar` | `OrdemServicoIntegrationTest`, `ConsultarOrdemServicoClienteUseCaseTest` |
+| Acompanhar OS | RF08 | `POST /api/publico/ordens-servico/{id}/consultar`, `POST /api/publico/ordens-servico/{id}/status` | `OrdemServicoIntegrationTest`, `ConsultarOrdemServicoClienteUseCaseTest` |
 | Avançar status da OS | RF07 | `PATCH /api/ordens-servico/{id}/iniciar-execucao`, `/finalizar`, `/entregar`, `/cancelar` | `OrdemServicoCicloDeVidaTest`, `OrdemServicoIntegrationTest` |
 | Login | RF15, RNF01 | `POST /api/auth/login` | `SegurancaIntegrationTest` |
 

@@ -30,7 +30,7 @@ Fontes:
 | Histórico de status | Registro de cada mudança de status com data e hora. | `TransicaoStatus`, tabela `historico_status_ordem_servico` |
 | Tempo médio de execução | Média do tempo entre o início da execução e a finalização das OS. | `ConsultarTempoExecucaoMedioUseCase`, `GET /api/ordens-servico/metricas/tempo-execucao` |
 | Listagem / detalhe da OS | Consulta administrativa das OS. Sem filtro, lista só as OS ativas, priorizadas: EM_EXECUCAO, APROVADA, AGUARDANDO_APROVACAO, EM_DIAGNOSTICO, RECEBIDA e FINALIZADA, com as mais antigas primeiro dentro de cada status; ENTREGUE, RECUSADA e CANCELADA só aparecem ao filtrar por status. | `GET /api/ordens-servico`, `GET /api/ordens-servico/{id}` |
-| Acompanhamento pelo cliente | Consulta do andamento sem login. | `POST /api/publico/ordens-servico/{id}/consultar` |
+| Acompanhamento pelo cliente | Consulta do andamento sem login. Traz o status com uma descrição amigável; `POST .../status` (também com CPF e código) devolve só `id`, `status` e `descricao`. | `POST /api/publico/ordens-servico/{id}/consultar`, `POST /api/publico/ordens-servico/{id}/status` |
 
 ### Orçamento
 

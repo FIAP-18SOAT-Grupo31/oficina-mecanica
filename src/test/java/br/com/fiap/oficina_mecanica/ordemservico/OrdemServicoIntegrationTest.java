@@ -305,7 +305,7 @@ class OrdemServicoIntegrationTest {
         String ordemServicoId = criarOrdemServico();
         String ordem = "$.conteudo[?(@.id=='" + ordemServicoId + "')]";
 
-        mvc.perform(get("/api/ordens-servico").with(jwtAtendente()))
+        mvc.perform(get("/api/ordens-servico").param("tamanho", "100").with(jwtAtendente()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath(ordem + ".status").value("RECEBIDA"))
                 .andExpect(jsonPath(ordem + ".cliente.id").value(clienteId.toString()))
@@ -316,14 +316,14 @@ class OrdemServicoIntegrationTest {
                 .andExpect(jsonPath(ordem + ".veiculo.modelo").value("Argo"))
                 .andExpect(jsonPath(ordem + ".codigoAcesso").isEmpty())
                 .andExpect(jsonPath("$.pagina").value(0))
-                .andExpect(jsonPath("$.tamanho").value(20));
+                .andExpect(jsonPath("$.tamanho").value(100));
     }
 
     @Test
     void adminListaOrdensDeServico() throws Exception {
         String ordemServicoId = criarOrdemServico();
 
-        mvc.perform(get("/api/ordens-servico").with(jwtAdmin()))
+        mvc.perform(get("/api/ordens-servico").param("tamanho", "100").with(jwtAdmin()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.conteudo[?(@.id=='" + ordemServicoId + "')]").isNotEmpty());
     }
@@ -495,6 +495,7 @@ class OrdemServicoIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(ordemServicoId))
                 .andExpect(jsonPath("$.status").value("AGUARDANDO_APROVACAO"))
+                .andExpect(jsonPath("$.statusDescricao").value("O orçamento está pronto e aguarda a sua aprovação."))
                 .andExpect(jsonPath("$.veiculo.marca").value("Fiat"))
                 .andExpect(jsonPath("$.veiculo.modelo").value("Argo"))
                 .andExpect(jsonPath("$.ultimoOrcamento.id").value(orcamentoId))
@@ -506,6 +507,32 @@ class OrdemServicoIntegrationTest {
                 .andExpect(jsonPath("$.orcamentos").doesNotExist())
                 .andExpect(jsonPath("$.codigoAcesso").doesNotExist())
                 .andExpect(jsonPath("$.cliente").doesNotExist());
+    }
+
+    @Test
+    void statusPublicoExigeCpfECodigoEDevolveSoStatusEDescricao() throws Exception {
+        String ordemServicoId = criarOrdemServico();
+
+        mvc.perform(post("/api/publico/ordens-servico/" + ordemServicoId + "/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corpoConsulta(documento, codigoAcesso(ordemServicoId))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(ordemServicoId))
+                .andExpect(jsonPath("$.status").value("RECEBIDA"))
+                .andExpect(jsonPath("$.descricao").value("Recebemos o seu veículo e a ordem de serviço foi aberta."))
+                .andExpect(jsonPath("$.veiculo").doesNotExist())
+                .andExpect(jsonPath("$.codigoAcesso").doesNotExist());
+
+        mvc.perform(post("/api/publico/ordens-servico/" + ordemServicoId + "/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corpoConsulta(documento, "ZZZZZZ")))
+                .andExpect(status().is(422))
+                .andExpect(jsonPath("$.mensagem").value("Credenciais inválidas"));
+
+        mvc.perform(post("/api/publico/ordens-servico/" + UUID.randomUUID() + "/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corpoConsulta(documento, "ABC123")))
+                .andExpect(status().isNotFound());
     }
 
     @Test

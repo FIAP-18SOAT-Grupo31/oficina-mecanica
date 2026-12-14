@@ -176,6 +176,14 @@ curl -X POST http://localhost:8080/api/publico/ordens-servico/0192f0a0-0000-7000
   -d '{"cpf":"52998224725","codigoAcesso":"DEMO12"}'
 ```
 
+Para só saber em que pé está a OS (também com CPF e código de acesso; resposta enxuta com `id`, `status` e `descricao`):
+
+```bash
+curl -X POST http://localhost:8080/api/publico/ordens-servico/0192f0a0-0000-7000-8000-0000000000a1/status \
+  -H 'Content-Type: application/json' \
+  -d '{"cpf":"52998224725","codigoAcesso":"DEMO12"}'
+```
+
 Rotas abertas sem token (`SegurancaConfig`):
 
 - `/api/auth/**` (login) e `/api/publico/**` (área do cliente);
