@@ -1,0 +1,41 @@
+src/main/java/br/com/fiap/oficina_mecanica/ordemservico/infrastructure/ordemservico/controller/OrdemServicoPublicoController.java
+  s_ecdceb22cf0e08::t_ac90a5c136d9ae 37-41
+  s_ecdceb22cf0e08::t_413544391ec20a 5,7,29-32,34-36
+src/test/java/br/com/fiap/oficina_mecanica/ordemservico/OrdemServicoIntegrationTest.java
+  s_ecdceb22cf0e08::t_8fedc304a86b3c 498,512,514-515,519-525,535
+  s_ecdceb22cf0e08::t_a808d2dc3c6be6 308,319,326
+  s_ecdceb22cf0e08::t_ac90a5c136d9ae 513,516-518,526-534
+  s_ecdceb22cf0e08::t_7b393f7af6161f 536-537
+src/main/java/br/com/fiap/oficina_mecanica/ordemservico/domain/ordemservico/StatusOrdemServico.java
+  s_ecdceb22cf0e08::t_bc1c3260fd7c37 4-23
+README.md
+  s_ecdceb22cf0e08::t_ac90a5c136d9ae 179,182-184
+  s_ecdceb22cf0e08::t_8fedc304a86b3c 180-181,185-186
+docs/arquitetura/requisitos.md
+  s_ecdceb22cf0e08::t_ac90a5c136d9ae 50
+docs/ddd/linguagem-ubiqua.md
+  s_ecdceb22cf0e08::t_ac90a5c136d9ae 33
+src/main/java/br/com/fiap/oficina_mecanica/ordemservico/application/ordemservico/dto/OrdemServicoClienteOutput.java
+  s_ecdceb22cf0e08::t_7daa2c29414131 13,26
+src/main/java/br/com/fiap/oficina_mecanica/ordemservico/application/ordemservico/usecase/ConsultarStatusOrdemServicoUseCase.java
+  s_ecdceb22cf0e08::t_b01de9bad30baf 1-4,6-16,21,23-25,29-33
+  s_ecdceb22cf0e08::t_ac90a5c136d9ae 5,17-20,22,26-28
+src/main/java/br/com/fiap/oficina_mecanica/ordemservico/application/ordemservico/dto/OrdemServicoStatusOutput.java
+  s_ecdceb22cf0e08::t_f6262f7503f2b4 1-14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.3",
+  "base_commit_sha": "1b3691e35d5342b7cc53e686c219b1c354c56dfd",
+  "prompts": {},
+  "sessions": {
+    "s_ecdceb22cf0e08": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "6c6ca305-3cc7-4dfb-9c5e-737d67ab0f0a",
+        "model": "unknown"
+      },
+      "human_author": "Natan Santos <Natantech.sa@gmail.com>"
+    }
+  }
+}
