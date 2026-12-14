@@ -343,17 +343,27 @@ class OrdemServicoIntegrationTest {
     }
 
     @Test
-    void listaPaginadaDevolveMaisRecentesPrimeiroEMetadados() throws Exception {
-        criarOrdemServico();
-        String maisRecente = criarOrdemServico();
+    void listaPriorizaStatusMaisAntigasPrimeiroEEscondeFinais() throws Exception {
+        String recebidaAntiga = criarOrdemServico();
+        String recebidaNova = criarOrdemServico();
+        String emDiagnostico = criarOrdemServico();
+        acao(emDiagnostico, "iniciar-diagnostico", jwtAtendente(), 204);
+        String cancelada = criarOrdemServico();
+        mvc.perform(patch("/api/ordens-servico/" + cancelada + "/cancelar").with(jwtAtendente()))
+                .andExpect(status().isNoContent());
 
-        mvc.perform(get("/api/ordens-servico").param("pagina", "0").param("tamanho", "1").with(jwtAtendente()))
+        String json = mvc.perform(get("/api/ordens-servico").param("tamanho", "100").with(jwtAtendente()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.conteudo.length()").value(1))
-                .andExpect(jsonPath("$.conteudo[0].id").value(maisRecente))
-                .andExpect(jsonPath("$.tamanho").value(1))
-                .andExpect(jsonPath("$.totalElementos").value(org.hamcrest.Matchers.greaterThanOrEqualTo(2)))
-                .andExpect(jsonPath("$.totalPaginas").value(org.hamcrest.Matchers.greaterThanOrEqualTo(2)));
+                .andExpect(jsonPath("$.totalElementos").value(org.hamcrest.Matchers.greaterThanOrEqualTo(3)))
+                .andReturn().getResponse().getContentAsString();
+
+        org.assertj.core.api.Assertions.assertThat(json).doesNotContain(cancelada);
+        org.assertj.core.api.Assertions.assertThat(json.indexOf(emDiagnostico)).isLessThan(json.indexOf(recebidaAntiga));
+        org.assertj.core.api.Assertions.assertThat(json.indexOf(recebidaAntiga)).isLessThan(json.indexOf(recebidaNova));
+
+        mvc.perform(get("/api/ordens-servico").param("status", "CANCELADA").param("tamanho", "100").with(jwtAtendente()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.conteudo[?(@.id=='" + cancelada + "')]").exists());
     }
 
     @Test
