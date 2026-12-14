@@ -51,7 +51,7 @@ public class OrdemServicoRepositoryAdapter implements OrdemServicoRepository {
     @Override
     public Optional<OrdemServico> buscarPorId(UUID id) {
         return jpaRepository.findById(id)
-                .map(entity -> mapper.toDomain(entity, orcamentosDa(entity.getId())));
+                .map(entity -> mapper.toDomainComItens(entity, orcamentosDa(entity.getId())));
     }
 
     @Override

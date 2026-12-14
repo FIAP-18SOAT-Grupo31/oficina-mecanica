@@ -343,6 +343,56 @@ class OrdemServicoIntegrationTest {
     }
 
     @Test
+    void aberturaComItensSolicitadosPersisteValidaEViraPadraoDoOrcamento() throws Exception {
+        UUID pecaId = UUID.randomUUID();
+        jdbc.update("INSERT INTO produtos_estoque (id, nome_peca, quantidade_disponivel, quantidade_reservada, valor_unitario) "
+                + "VALUES (?, ?, ?, ?, ?)", pecaId, "Filtro " + pecaId, 10, 0, 40);
+        String corpo = "{\"clienteId\":\"" + clienteId + "\",\"veiculoId\":\"" + veiculoId
+                + "\",\"relatoProblema\":\"Revisão preventiva completa\",\"servicos\":[{\"catalogoServicoId\":\"" + servicoId
+                + "\"}],\"pecas\":[{\"produtoEstoqueId\":\"" + pecaId + "\",\"quantidade\":2}]}";
+
+        String criada = mvc.perform(post("/api/ordens-servico").with(jwtAtendente())
+                        .contentType(MediaType.APPLICATION_JSON).content(corpo))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String ordemServicoId = JsonPath.read(criada, "$.ordemServicoId");
+
+        mvc.perform(get("/api/ordens-servico/" + ordemServicoId).with(jwtAtendente()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.servicosSolicitadosNaAbertura[0]").value(servicoId.toString()))
+                .andExpect(jsonPath("$.pecasSolicitadasNaAbertura[0].produtoEstoqueId").value(pecaId.toString()))
+                .andExpect(jsonPath("$.pecasSolicitadasNaAbertura[0].quantidade").value(2));
+        assertThat(jdbc.queryForObject("SELECT quantidade_reservada FROM produtos_estoque WHERE id = ?", Integer.class, pecaId))
+                .isZero();
+
+        acao(ordemServicoId, "iniciar-diagnostico", jwtAtendente(), 204);
+        mvc.perform(post("/api/orcamentos").with(jwtAtendente()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"ordemServicoId\":\"" + ordemServicoId + "\",\"dataValidade\":\"2099-12-31T23:59:59\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.servicos.length()").value(1))
+                .andExpect(jsonPath("$.servicos[0].origem").value("SOLICITADO"))
+                .andExpect(jsonPath("$.pecas[0].origem").value("SOLICITADO"))
+                .andExpect(jsonPath("$.pecas[0].quantidade").value(2))
+                .andExpect(jsonPath("$.valorTotal").value(280.00));
+        assertThat(jdbc.queryForObject("SELECT quantidade_reservada FROM produtos_estoque WHERE id = ?", Integer.class, pecaId))
+                .isEqualTo(2);
+
+        mvc.perform(get("/api/ordens-servico/" + ordemServicoId).with(jwtAtendente()))
+                .andExpect(jsonPath("$.servicosSolicitadosNaAbertura.length()").value(1));
+    }
+
+    @Test
+    void aberturaComServicoOuPecaInexistenteVolta404() throws Exception {
+        String base = "{\"clienteId\":\"" + clienteId + "\",\"veiculoId\":\"" + veiculoId
+                + "\",\"relatoProblema\":\"Revisão preventiva completa\",";
+        mvc.perform(post("/api/ordens-servico").with(jwtAtendente()).contentType(MediaType.APPLICATION_JSON)
+                        .content(base + "\"servicos\":[{\"catalogoServicoId\":\"" + UUID.randomUUID() + "\"}]}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/ordens-servico").with(jwtAtendente()).contentType(MediaType.APPLICATION_JSON)
+                        .content(base + "\"pecas\":[{\"produtoEstoqueId\":\"" + UUID.randomUUID() + "\",\"quantidade\":1}]}"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void listaPriorizaStatusMaisAntigasPrimeiroEEscondeFinais() throws Exception {
         String recebidaAntiga = criarOrdemServico();
         String recebidaNova = criarOrdemServico();

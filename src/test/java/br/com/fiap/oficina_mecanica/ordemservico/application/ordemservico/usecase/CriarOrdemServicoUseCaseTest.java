@@ -13,6 +13,11 @@ import br.com.fiap.oficina_mecanica.ordemservico.domain.ordemservico.OrdemServic
 import br.com.fiap.oficina_mecanica.ordemservico.domain.ordemservico.OrdemServicoRepository;
 import br.com.fiap.oficina_mecanica.ordemservico.domain.ordemservico.StatusOrdemServico;
 import br.com.fiap.oficina_mecanica.ordemservico.domain.ordemservico.TempoExecucaoMedio;
+import br.com.fiap.oficina_mecanica.ordemservico.application.ordemservico.dto.PecaSolicitadaInput;
+import br.com.fiap.oficina_mecanica.ordemservico.application.orcamento.dto.ItemServicoInput;
+import br.com.fiap.oficina_mecanica.ordemservico.application.orcamento.usecase.ReservaDePecas;
+import br.com.fiap.oficina_mecanica.ordemservico.domain.ordemservico.ItemPecaSolicitada;
+import br.com.fiap.oficina_mecanica.servico.domain.ServicoRepository;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -24,6 +29,11 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class CriarOrdemServicoUseCaseTest {
 
@@ -105,12 +115,45 @@ class CriarOrdemServicoUseCaseTest {
     private final CadastroEmMemoria cadastro = new CadastroEmMemoria();
     private final List<Object> eventos = new ArrayList<>();
     private final PublicadorEventos publicador = eventos::add;
+    private final ServicoRepository servicoRepository = mock(ServicoRepository.class);
+    private final ReservaDePecas reservaDePecas = mock(ReservaDePecas.class);
     private final CriarOrdemServicoUseCase useCase =
-            new CriarOrdemServicoUseCase(cadastro, cadastro, repository, publicador);
+            new CriarOrdemServicoUseCase(cadastro, cadastro, repository, publicador, servicoRepository, reservaDePecas);
     private final UUID clienteId = cadastro.cliente("52998224725");
     private final UUID veiculoId = cadastro.veiculo(clienteId, "ABC1D23");
 
     private static final String RELATO = "Barulho na suspensão dianteira";
+
+    @Test
+    void guardaServicosEPecasSolicitadosSemReservarEstoque() {
+        UUID servicoId = UUID.randomUUID();
+        UUID pecaId = UUID.randomUUID();
+        when(servicoRepository.existePorId(servicoId)).thenReturn(true);
+        when(reservaDePecas.existe(pecaId)).thenReturn(true);
+
+        CriarOrdemServicoOutput output = useCase.execute(new CriarOrdemServicoInput(
+                clienteId, null, veiculoId, null, RELATO,
+                List.of(new ItemServicoInput(servicoId), new ItemServicoInput(servicoId)),
+                List.of(new PecaSolicitadaInput(pecaId, 2))));
+
+        OrdemServico salva = repository.buscarPorId(output.ordemServicoId()).orElseThrow();
+        assertThat(salva.getServicosSolicitados()).containsExactly(servicoId);
+        assertThat(salva.getPecasSolicitadas()).containsExactly(new ItemPecaSolicitada(pecaId, 2));
+        verify(reservaDePecas, never()).reservar(any(), org.mockito.ArgumentMatchers.anyInt());
+    }
+
+    @Test
+    void rejeitaServicoOuPecaInexistenteNaAbertura() {
+        assertThatThrownBy(() -> useCase.execute(new CriarOrdemServicoInput(
+                clienteId, null, veiculoId, null, RELATO,
+                List.of(new ItemServicoInput(UUID.randomUUID())), null)))
+                .isInstanceOf(RecursoNaoEncontradoException.class);
+        assertThatThrownBy(() -> useCase.execute(new CriarOrdemServicoInput(
+                clienteId, null, veiculoId, null, RELATO,
+                null, List.of(new PecaSolicitadaInput(UUID.randomUUID(), 1)))))
+                .isInstanceOf(RecursoNaoEncontradoException.class);
+        assertThat(eventos).isEmpty();
+    }
 
     @Test
     void criaOrdemRecebidaParaClienteEVeiculoExistentes() {

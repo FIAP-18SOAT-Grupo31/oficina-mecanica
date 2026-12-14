@@ -24,6 +24,7 @@ import br.com.fiap.oficina_mecanica.ordemservico.domain.evento.OrdemServicoRecus
 import br.com.fiap.oficina_mecanica.ordemservico.domain.orcamento.ItemPeca;
 import br.com.fiap.oficina_mecanica.ordemservico.domain.orcamento.Orcamento;
 import br.com.fiap.oficina_mecanica.ordemservico.domain.orcamento.StatusOrcamento;
+import br.com.fiap.oficina_mecanica.ordemservico.domain.ordemservico.ItemPecaSolicitada;
 import br.com.fiap.oficina_mecanica.ordemservico.domain.ordemservico.OrdemServico;
 import br.com.fiap.oficina_mecanica.ordemservico.domain.ordemservico.OrdemServicoRepository;
 import br.com.fiap.oficina_mecanica.ordemservico.domain.ordemservico.StatusOrdemServico;
@@ -134,6 +135,57 @@ class OrcamentoUseCasesTest {
         ProdutoEstoque estoque = estoqueRepository.buscarPorId(pecaComEstoqueId).orElseThrow();
         assertThat(estoque.getQuantidadeDisponivel()).isEqualTo(6);
         assertThat(estoque.getQuantidadeReservada()).isEqualTo(4);
+    }
+
+    private UUID osComItensSolicitados() {
+        UUID osId = UUID.randomUUID();
+        OrdemServico os = new OrdemServico(osId, UUID.randomUUID(), UUID.randomUUID(), "Relato valido longo suficiente",
+                List.of(servicoCatalogoId), List.of(new ItemPecaSolicitada(pecaComEstoqueId, 3)));
+        os.iniciarDiagnostico();
+        osRepository.salvar(os);
+        return osId;
+    }
+
+    @Test
+    void usaOsItensSolicitadosNaAberturaQuandoNaoVemItensNovos() {
+        UUID osId = osComItensSolicitados();
+
+        OrcamentoOutput output = gerarOrcamento.execute(
+                new GerarOrcamentoInput(osId, Horario.agora().plusDays(7), null, List.of()));
+
+        assertThat(output.servicos()).hasSize(1);
+        assertThat(output.pecas()).singleElement().satisfies(peca -> assertThat(peca.quantidade()).isEqualTo(3));
+        assertThat(output.valorTotal()).isEqualByComparingTo("220.00");
+        assertThat(estoqueRepository.buscarPorId(pecaComEstoqueId).orElseThrow().getQuantidadeReservada()).isEqualTo(3);
+    }
+
+    @Test
+    void itemSolicitadoIndisponivelGeraConflitoListandoOsItens() {
+        UUID servicoRemovido = UUID.randomUUID();
+        UUID osId = UUID.randomUUID();
+        OrdemServico os = new OrdemServico(osId, UUID.randomUUID(), UUID.randomUUID(), "Relato valido longo suficiente",
+                List.of(servicoRemovido), List.of(new ItemPecaSolicitada(pecaComEstoqueId, 1)));
+        os.iniciarDiagnostico();
+        osRepository.salvar(os);
+
+        assertThatThrownBy(() -> gerarOrcamento.execute(
+                new GerarOrcamentoInput(osId, Horario.agora().plusDays(7), null, null)))
+                .isInstanceOf(br.com.fiap.oficina_mecanica.compartilhado.domain.exception.ConflitoException.class)
+                .hasMessageContaining("serviço " + servicoRemovido)
+                .hasMessageContaining("'servicos' e 'pecas'");
+        assertThat(estoqueRepository.buscarPorId(pecaComEstoqueId).orElseThrow().getQuantidadeReservada()).isZero();
+    }
+
+    @Test
+    void itensInformadosNoOrcamentoSubstituemOsSolicitadosNaAbertura() {
+        UUID osId = osComItensSolicitados();
+
+        OrcamentoOutput output = gerarOrcamento.execute(new GerarOrcamentoInput(osId, Horario.agora().plusDays(7),
+                List.of(), List.of(new ItemPecaInput(pecaComEstoqueId, null, 1, null))));
+
+        assertThat(output.servicos()).isEmpty();
+        assertThat(output.pecas()).singleElement().satisfies(peca -> assertThat(peca.quantidade()).isEqualTo(1));
+        assertThat(estoqueRepository.buscarPorId(pecaComEstoqueId).orElseThrow().getQuantidadeReservada()).isEqualTo(1);
     }
 
     @Test

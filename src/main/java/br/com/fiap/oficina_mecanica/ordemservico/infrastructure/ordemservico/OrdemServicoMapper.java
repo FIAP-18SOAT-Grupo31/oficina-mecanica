@@ -1,10 +1,12 @@
 package br.com.fiap.oficina_mecanica.ordemservico.infrastructure.ordemservico;
 
 import br.com.fiap.oficina_mecanica.ordemservico.domain.orcamento.Orcamento;
+import br.com.fiap.oficina_mecanica.ordemservico.domain.ordemservico.ItemPecaSolicitada;
 import br.com.fiap.oficina_mecanica.ordemservico.domain.ordemservico.OrdemServico;
 import br.com.fiap.oficina_mecanica.ordemservico.domain.ordemservico.TransicaoStatus;
 import br.com.fiap.oficina_mecanica.ordemservico.infrastructure.ordemservico.entity.HistoricoStatusOrdemServicoEntity;
 import br.com.fiap.oficina_mecanica.ordemservico.infrastructure.ordemservico.entity.OrdemServicoEntity;
+import br.com.fiap.oficina_mecanica.ordemservico.infrastructure.ordemservico.entity.PecaSolicitadaEmbeddable;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -23,8 +25,32 @@ public class OrdemServicoMapper {
                 dominio.getStatus(),
                 dominio.getDataAbertura(),
                 dominio.getDataConclusao(),
-                dominio.getCodigoAcesso()
+                dominio.getCodigoAcesso(),
+                dominio.getServicosSolicitados(),
+                dominio.getPecasSolicitadas().stream()
+                        .map(peca -> new PecaSolicitadaEmbeddable(peca.produtoEstoqueId(), peca.quantidade()))
+                        .toList()
         );
+    }
+
+    // Carrega também os itens solicitados; a listagem usa toDomain para não disparar uma consulta por OS.
+    public OrdemServico toDomainComItens(OrdemServicoEntity entity, List<Orcamento> orcamentos) {
+        OrdemServico ordemServico = toDomain(entity, orcamentos);
+        return OrdemServico.builder()
+                .id(ordemServico.getId())
+                .clienteId(ordemServico.getClienteId())
+                .veiculoId(ordemServico.getVeiculoId())
+                .relatoProblema(ordemServico.getRelatoProblema())
+                .status(ordemServico.getStatus())
+                .dataAbertura(ordemServico.getDataAbertura())
+                .dataConclusao(ordemServico.getDataConclusao())
+                .codigoAcesso(ordemServico.getCodigoAcesso())
+                .orcamentos(ordemServico.getOrcamentos())
+                .servicosSolicitados(new ArrayList<>(entity.getServicosSolicitados()))
+                .pecasSolicitadas(entity.getPecasSolicitadas().stream()
+                        .map(peca -> new ItemPecaSolicitada(peca.getProdutoEstoqueId(), peca.getQuantidade()))
+                        .collect(java.util.stream.Collectors.toCollection(ArrayList::new)))
+                .build();
     }
 
     public OrdemServico toDomain(OrdemServicoEntity entity, List<Orcamento> orcamentos) {
