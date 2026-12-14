@@ -1,0 +1,92 @@
+src/test/java/br/com/fiap/oficina_mecanica/ordemservico/application/orcamento/usecase/OrcamentoUseCasesTest.java
+  s_ecdceb22cf0e08::t_3d4da935f41f17 163-179,189
+  s_ecdceb22cf0e08::t_6653eda600a0ac 27,140-162,180-188
+  s_ecdceb22cf0e08::t_b20e9e9aeef147 190
+src/main/java/br/com/fiap/oficina_mecanica/ordemservico/application/orcamento/dto/OrcamentoMapper.java
+  s_ecdceb22cf0e08::t_60cd73d656d825 14,18
+src/main/java/br/com/fiap/oficina_mecanica/estoque/infrastructure/ReservaDePecasAdapter.java
+  s_ecdceb22cf0e08::t_d6fb23bc4687dc 24-27
+  s_ecdceb22cf0e08::t_6a2090b307765e 23
+src/main/java/br/com/fiap/oficina_mecanica/ordemservico/infrastructure/orcamento/OrcamentoMapper.java
+  s_ecdceb22cf0e08::t_60cd73d656d825 74,78,82,86
+src/main/java/br/com/fiap/oficina_mecanica/ordemservico/domain/orcamento/ItemServico.java
+  s_ecdceb22cf0e08::t_60cd73d656d825 6-11,15
+src/main/java/br/com/fiap/oficina_mecanica/ordemservico/domain/orcamento/ItemPeca.java
+  s_ecdceb22cf0e08::t_60cd73d656d825 6-16,20
+src/main/resources/db/seed/dev/R__dados_demonstracao.sql
+  s_ecdceb22cf0e08::t_ad72b58e168af0 85-160
+src/main/java/br/com/fiap/oficina_mecanica/ordemservico/application/ordemservico/usecase/CriarOrdemServicoUseCase.java
+  s_ecdceb22cf0e08::t_d6fb23bc4687dc 6-7,9,13,16,21,31-32,35-38,54-56,58,67-89
+  s_ecdceb22cf0e08::t_30e56b6000bef3 90
+src/main/java/br/com/fiap/oficina_mecanica/ordemservico/application/ordemservico/dto/CriarOrdemServicoInput.java
+  s_ecdceb22cf0e08::t_d6fb23bc4687dc 30-34
+  s_ecdceb22cf0e08::t_968eea2c3fd285 4-5,10,21-25,29
+src/main/resources/db/migration/V15__cria_itens_solicitados_ordem_servico.sql
+  s_ecdceb22cf0e08::t_1b8b5ed5b86fb9 1-14
+src/main/java/br/com/fiap/oficina_mecanica/ordemservico/application/ordemservico/dto/PecaSolicitadaInput.java
+  s_ecdceb22cf0e08::t_968eea2c3fd285 1-15
+src/main/java/br/com/fiap/oficina_mecanica/ordemservico/application/orcamento/dto/ItemServicoOutput.java
+  s_ecdceb22cf0e08::t_60cd73d656d825 3-4,11-13
+src/main/java/br/com/fiap/oficina_mecanica/ordemservico/infrastructure/orcamento/entity/ItemPecaEntity.java
+  s_ecdceb22cf0e08::t_60cd73d656d825 5-6,12-13,40-43,46,52,61
+src/main/java/br/com/fiap/oficina_mecanica/ordemservico/infrastructure/ordemservico/entity/OrdemServicoEntity.java
+  s_ecdceb22cf0e08::t_1b8b5ed5b86fb9 4,6,11,15-16,48-56,72-80,89-91
+docs/arquitetura/requisitos.md
+  s_ecdceb22cf0e08::t_b26f5b0f624000 13
+src/main/java/br/com/fiap/oficina_mecanica/ordemservico/application/orcamento/usecase/ReservaDePecas.java
+  s_ecdceb22cf0e08::t_d6fb23bc4687dc 10-11
+src/test/java/br/com/fiap/oficina_mecanica/ordemservico/OrdemServicoIntegrationTest.java
+  s_ecdceb22cf0e08::t_60cd73d656d825 361-363,380
+  s_ecdceb22cf0e08::t_2c33d5d9bac09e 372-373
+  s_ecdceb22cf0e08::t_c60d51eb675b09 345-360,364-371,374-379,381-394
+README.md
+  s_ecdceb22cf0e08::t_b26f5b0f624000 11
+src/test/java/br/com/fiap/oficina_mecanica/ordemservico/application/ordemservico/usecase/CriarOrdemServicoUseCaseTest.java
+  s_ecdceb22cf0e08::t_6653eda600a0ac 16-20,32-36,118-119,121,127-156
+  s_ecdceb22cf0e08::t_8c7a4c82349f62 157
+src/main/resources/db/migration/V16__adiciona_origem_itens_orcamento.sql
+  s_ecdceb22cf0e08::t_60cd73d656d825 1-3
+src/main/java/br/com/fiap/oficina_mecanica/ordemservico/infrastructure/ordemservico/OrdemServicoRepositoryAdapter.java
+  s_ecdceb22cf0e08::t_1b8b5ed5b86fb9 54
+src/main/java/br/com/fiap/oficina_mecanica/ordemservico/domain/orcamento/OrigemItem.java
+  s_ecdceb22cf0e08::t_60cd73d656d825 1-8
+src/main/java/br/com/fiap/oficina_mecanica/ordemservico/application/orcamento/dto/ItemPecaOutput.java
+  s_ecdceb22cf0e08::t_60cd73d656d825 3-4,12-14
+src/main/java/br/com/fiap/oficina_mecanica/ordemservico/application/ordemservico/dto/OrdemServicoDetalheOutput.java
+  s_ecdceb22cf0e08::t_60cd73d656d825 7-8,22-25
+  s_ecdceb22cf0e08::t_1b8b5ed5b86fb9 21,38-42
+docs/ddd/linguagem-ubiqua.md
+  s_ecdceb22cf0e08::t_91eb8da8f212fc 17
+src/main/java/br/com/fiap/oficina_mecanica/ordemservico/application/orcamento/usecase/GerarOrcamentoUseCase.java
+  s_ecdceb22cf0e08::t_60cd73d656d825 14,73-75,77-82
+  s_ecdceb22cf0e08::t_bb85ff749c106d 4,66-67,93-106
+  s_ecdceb22cf0e08::t_d6fb23bc4687dc 7,15,24,57-64,70-72,76,107-115
+src/main/java/br/com/fiap/oficina_mecanica/ordemservico/infrastructure/ordemservico/entity/PecaSolicitadaEmbeddable.java
+  s_ecdceb22cf0e08::t_1b8b5ed5b86fb9 1-26
+src/main/java/br/com/fiap/oficina_mecanica/ordemservico/infrastructure/ordemservico/OrdemServicoMapper.java
+  s_ecdceb22cf0e08::t_1b8b5ed5b86fb9 4,9,28-32,36-53
+  s_ecdceb22cf0e08::t_14be539642e01b 54-55
+src/main/java/br/com/fiap/oficina_mecanica/ordemservico/domain/ordemservico/OrdemServico.java
+  s_ecdceb22cf0e08::t_968eea2c3fd285 36-40,46-50,67-68,130-136
+  s_ecdceb22cf0e08::t_7eacb70e334945 137
+src/main/java/br/com/fiap/oficina_mecanica/ordemservico/infrastructure/orcamento/entity/ItemServicoEntity.java
+  s_ecdceb22cf0e08::t_60cd73d656d825 5-6,12-13,37-40,43,48,56
+src/main/java/br/com/fiap/oficina_mecanica/ordemservico/domain/ordemservico/ItemPecaSolicitada.java
+  s_ecdceb22cf0e08::t_968eea2c3fd285 1-17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.3",
+  "base_commit_sha": "a4836d262c9a2fdaa18ffd55281f63b0f2f185c4",
+  "prompts": {},
+  "sessions": {
+    "s_ecdceb22cf0e08": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "6c6ca305-3cc7-4dfb-9c5e-737d67ab0f0a",
+        "model": "unknown"
+      },
+      "human_author": "Natan Santos <Natantech.sa@gmail.com>"
+    }
+  }
+}
