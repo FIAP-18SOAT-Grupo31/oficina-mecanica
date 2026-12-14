@@ -1,0 +1,41 @@
+src/main/java/br/com/fiap/oficina_mecanica/ordemservico/infrastructure/ordemservico/NotificadorOrdemServicoAdapter.java
+  s_ecdceb22cf0e08::t_745098e83312fa 8-10,90-109
+  s_ecdceb22cf0e08::t_a76719941d7167 110
+src/test/java/br/com/fiap/oficina_mecanica/ordemservico/infrastructure/ordemservico/NotificadorOrdemServicoAdapterTest.java
+  s_ecdceb22cf0e08::t_04da032b8051d4 7-9,199-230
+  s_ecdceb22cf0e08::t_f0c91ecb8e235f 231
+docs/ddd/linguagem-ubiqua.md
+  s_ecdceb22cf0e08::t_3614bc8cbf66ae 110
+src/main/java/br/com/fiap/oficina_mecanica/ordemservico/domain/evento/OrdemServicoEntregue.java
+  s_ecdceb22cf0e08::t_90c3144ddf1e4d 1-5
+src/main/java/br/com/fiap/oficina_mecanica/ordemservico/domain/evento/OrdemServicoEmDiagnostico.java
+  s_ecdceb22cf0e08::t_dca28e35130817 1-5
+README.md
+  s_ecdceb22cf0e08::t_3614bc8cbf66ae 39
+src/main/java/br/com/fiap/oficina_mecanica/ordemservico/application/ordemservico/usecase/EntregarOrdemServicoUseCase.java
+  s_ecdceb22cf0e08::t_ed84a1b40895ea 3,5,17,19,21,32
+src/main/java/br/com/fiap/oficina_mecanica/ordemservico/application/ordemservico/usecase/IniciarDiagnosticoOrdemServicoUseCase.java
+  s_ecdceb22cf0e08::t_ed84a1b40895ea 3,5,17,19,21,32
+src/main/java/br/com/fiap/oficina_mecanica/ordemservico/domain/evento/OrdemServicoEmExecucao.java
+  s_ecdceb22cf0e08::t_bb2a4c6cfc3b48 1-5
+src/main/java/br/com/fiap/oficina_mecanica/ordemservico/application/ordemservico/usecase/IniciarExecucaoOrdemServicoUseCase.java
+  s_ecdceb22cf0e08::t_ed84a1b40895ea 3,5,17,19,21,32
+src/test/java/br/com/fiap/oficina_mecanica/ordemservico/application/ordemservico/usecase/AvancoDeStatusOrdemServicoUseCasesTest.java
+  s_ecdceb22cf0e08::t_131a9d826df26d 7-9,61,65,72,81,92,96,103,112,157,161,168,177,186
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.3",
+  "base_commit_sha": "a8d6a0545aabe00c57479827da56df4aa44f669c",
+  "prompts": {},
+  "sessions": {
+    "s_ecdceb22cf0e08": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "6c6ca305-3cc7-4dfb-9c5e-737d67ab0f0a",
+        "model": "unknown"
+      },
+      "human_author": "Natan Santos <Natantech.sa@gmail.com>"
+    }
+  }
+}
