@@ -36,7 +36,7 @@ O `ordemservico` fala com `cliente` e `veiculo` por portas próprias, como `Veri
 
 Estoque e catálogo são lidos direto pelos repositórios (`ProdutoEstoqueRepository`, `ServicoRepository`). Assim a reserva das peças fica na mesma transação do orçamento.
 
-Os avisos ao cliente saem de eventos de domínio, como `OrdemServicoCriada` e `OrcamentoGerado`, tratados depois do commit.
+Os avisos ao cliente saem de eventos de domínio, como `OrdemServicoCriada` e `OrcamentoGerado`, tratados depois do commit. Há aviso a cada mudança relevante de status: recebida, diagnóstico iniciado, orçamento gerado, aprovado ou recusado, execução iniciada, finalizada (pronto para retirada), entregue e cancelada.
 
 Os testes ArchUnit conferem o padrão de erros da API.
 

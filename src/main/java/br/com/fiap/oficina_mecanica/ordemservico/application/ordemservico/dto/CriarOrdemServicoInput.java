@@ -1,7 +1,7 @@
 package br.com.fiap.oficina_mecanica.ordemservico.application.ordemservico.dto;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import br.com.fiap.oficina_mecanica.ordemservico.application.orcamento.dto.ItemServicoInput;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;

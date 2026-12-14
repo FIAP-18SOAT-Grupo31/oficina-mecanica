@@ -1,8 +1,8 @@
 package br.com.fiap.oficina_mecanica.ordemservico.application.ordemservico.usecase;
 
 import br.com.fiap.oficina_mecanica.compartilhado.domain.exception.RecursoNaoEncontradoException;
-import br.com.fiap.oficina_mecanica.ordemservico.application.ordemservico.dto.OrdemServicoStatusOutput;
 import br.com.fiap.oficina_mecanica.ordemservico.application.orcamento.usecase.VerificadorAcessoCliente;
+import br.com.fiap.oficina_mecanica.ordemservico.application.ordemservico.dto.OrdemServicoStatusOutput;
 import br.com.fiap.oficina_mecanica.ordemservico.domain.ordemservico.OrdemServicoRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

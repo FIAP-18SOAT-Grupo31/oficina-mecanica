@@ -6,8 +6,8 @@ import br.com.fiap.oficina_mecanica.compartilhado.domain.exception.RegraNegocioE
 import br.com.fiap.oficina_mecanica.ordemservico.application.orcamento.dto.ItemServicoInput;
 import br.com.fiap.oficina_mecanica.ordemservico.application.orcamento.usecase.ReservaDePecas;
 import br.com.fiap.oficina_mecanica.ordemservico.application.ordemservico.dto.CriarOrdemServicoInput;
-import br.com.fiap.oficina_mecanica.ordemservico.application.ordemservico.dto.PecaSolicitadaInput;
 import br.com.fiap.oficina_mecanica.ordemservico.application.ordemservico.dto.CriarOrdemServicoOutput;
+import br.com.fiap.oficina_mecanica.ordemservico.application.ordemservico.dto.PecaSolicitadaInput;
 import br.com.fiap.oficina_mecanica.ordemservico.application.ordemservico.usecase.VerificadorVeiculo.VeiculoCadastrado;
 import br.com.fiap.oficina_mecanica.ordemservico.domain.evento.OrdemServicoCriada;
 import br.com.fiap.oficina_mecanica.ordemservico.domain.ordemservico.ItemPecaSolicitada;

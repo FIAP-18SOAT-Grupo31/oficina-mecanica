@@ -4,6 +4,9 @@ import br.com.fiap.oficina_mecanica.compartilhado.infrastructure.email.EnviadorE
 import br.com.fiap.oficina_mecanica.ordemservico.domain.evento.OrdemServicoAprovada;
 import br.com.fiap.oficina_mecanica.ordemservico.domain.evento.OrdemServicoCancelada;
 import br.com.fiap.oficina_mecanica.ordemservico.domain.evento.OrdemServicoCriada;
+import br.com.fiap.oficina_mecanica.ordemservico.domain.evento.OrdemServicoEmDiagnostico;
+import br.com.fiap.oficina_mecanica.ordemservico.domain.evento.OrdemServicoEmExecucao;
+import br.com.fiap.oficina_mecanica.ordemservico.domain.evento.OrdemServicoEntregue;
 import br.com.fiap.oficina_mecanica.ordemservico.domain.evento.OrdemServicoFinalizada;
 import br.com.fiap.oficina_mecanica.ordemservico.domain.evento.OrdemServicoRecusada;
 import br.com.fiap.oficina_mecanica.veiculo.domain.VeiculoDetalhe;
@@ -191,6 +194,39 @@ class NotificadorOrdemServicoAdapterTest {
         assertThat(email[1])
                 .contains("A sua ordem de serviço foi cancelada")
                 .doesNotContain(ordemId.toString());
+    }
+
+    @Test
+    void avisaQueODiagnosticoFoiIniciado() {
+        clienteComEmail();
+
+        adapter().aoIniciarDiagnostico(new OrdemServicoEmDiagnostico(ordemId));
+
+        String[] email = emailEnviado();
+        assertThat(email[0]).isEqualTo("Diagnóstico iniciado");
+        assertThat(email[1]).contains("entrou em diagnóstico").doesNotContain(ordemId.toString());
+    }
+
+    @Test
+    void avisaQueAExecucaoFoiIniciada() {
+        clienteComEmail();
+
+        adapter().aoIniciarExecucao(new OrdemServicoEmExecucao(ordemId));
+
+        String[] email = emailEnviado();
+        assertThat(email[0]).isEqualTo("Serviço em execução");
+        assertThat(email[1]).contains("foi iniciado").doesNotContain(ordemId.toString());
+    }
+
+    @Test
+    void avisaQueOVeiculoFoiEntregue() {
+        clienteComEmail();
+
+        adapter().aoEntregar(new OrdemServicoEntregue(ordemId));
+
+        String[] email = emailEnviado();
+        assertThat(email[0]).isEqualTo("Veículo entregue");
+        assertThat(email[1]).contains("entrega do seu veículo").doesNotContain(ordemId.toString());
     }
 
     @Test
