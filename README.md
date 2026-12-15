@@ -8,10 +8,10 @@ A oficina controla atendimentos, diagnósticos, orçamentos e estoque em planilh
 
 ## Descrição da solução
 
-- **Ordem de serviço (OS):** aberta para um cliente e um veículo cadastrados, identificados pelo id ou pelo CPF/CNPJ do cliente e pela placa do veículo. O status muda conforme as ações no sistema: Recebida, Em diagnóstico, Aguardando aprovação, Aprovada, Em execução, Finalizada e Entregue. Também pode terminar como Recusada ou Cancelada. O atendente marca o início do diagnóstico, e o orçamento só pode ser gerado depois disso. Cada mudança de status fica no histórico da OS.
+- **Ordem de serviço (OS):** aberta para um cliente e um veículo cadastrados, identificados pelo id ou pelo CPF/CNPJ do cliente e pela placa do veículo. O status muda conforme as ações no sistema: Recebida, Em diagnóstico, Aguardando aprovação, Aprovada, Em execução, Finalizada e Entregue. Também pode terminar como Recusada ou Cancelada. Na abertura, o atendente pode informar já os serviços do catálogo e as peças do estoque que o cliente pediu (opcional, comum em manutenção preventiva). Eles só são validados e guardados na OS, sem reservar estoque. O atendente marca o início do diagnóstico, e o orçamento só pode ser gerado depois disso; se o orçamento for gerado sem itens, ele usa os que foram pedidos na abertura e só então reserva as peças. Cada mudança de status fica no histórico da OS.
 - **Orçamento:** montado com serviços do catálogo e peças do estoque. O total é calculado automaticamente e as peças ficam reservadas até a decisão. O cliente aprova tudo, aprova só parte dos itens ou rejeita. A aprovação dá baixa no estoque, e a rejeição devolve as peças reservadas.
 - **Acompanhamento pelo cliente:** ao abrir a OS, o cliente recebe por e-mail um código de acesso. Com o CPF/CNPJ e esse código, ele consulta a OS e decide o orçamento nas rotas públicas `/api/publico/**`, sem login. O e-mail sai por SMTP. No ambiente local o Mailpit recebe as mensagens, que podem ser vistas em `http://localhost:8025`.
-- **Gestão administrativa:** CRUD de clientes, veículos e serviços do catálogo; CRUD de peças/insumos com entrada e saída de estoque; listagem e detalhe de OS; tempo médio de execução das OS (`GET /api/ordens-servico/metricas/tempo-execucao`), calculado a partir do histórico de status.
+- **Gestão administrativa:** CRUD de clientes, veículos e serviços do catálogo; CRUD de peças/insumos com entrada e saída de estoque; listagem priorizada (em execução primeiro, mais antigas primeiro, sem OS entregues, recusadas ou canceladas por padrão) e detalhe de OS; tempo médio de execução das OS (`GET /api/ordens-servico/metricas/tempo-execucao`), calculado a partir do histórico de status.
 - **Segurança:** as APIs administrativas exigem JWT. Os papéis são `ADMIN` e `ATENDENTE`. CPF/CNPJ é validado pelos dígitos verificadores e a placa no padrão antigo ou Mercosul.
 
 ## Arquitetura
@@ -36,7 +36,7 @@ O `ordemservico` fala com `cliente` e `veiculo` por portas próprias, como `Veri
 
 Estoque e catálogo são lidos direto pelos repositórios (`ProdutoEstoqueRepository`, `ServicoRepository`). Assim a reserva das peças fica na mesma transação do orçamento.
 
-Os avisos ao cliente saem de eventos de domínio, como `OrdemServicoCriada` e `OrcamentoGerado`, tratados depois do commit.
+Os avisos ao cliente saem de eventos de domínio, como `OrdemServicoCriada` e `OrcamentoGerado`, tratados depois do commit. Há aviso a cada mudança relevante de status: recebida, diagnóstico iniciado, orçamento gerado, aprovado ou recusado, execução iniciada, finalizada (pronto para retirada), entregue e cancelada.
 
 Os testes ArchUnit conferem o padrão de erros da API.
 
@@ -172,6 +172,14 @@ Para testar a área do cliente sem login:
 
 ```bash
 curl -X POST http://localhost:8080/api/publico/ordens-servico/0192f0a0-0000-7000-8000-0000000000a1/consultar \
+  -H 'Content-Type: application/json' \
+  -d '{"cpf":"52998224725","codigoAcesso":"DEMO12"}'
+```
+
+Para só saber em que pé está a OS (também com CPF e código de acesso; resposta enxuta com `id`, `status` e `descricao`):
+
+```bash
+curl -X POST http://localhost:8080/api/publico/ordens-servico/0192f0a0-0000-7000-8000-0000000000a1/status \
   -H 'Content-Type: application/json' \
   -d '{"cpf":"52998224725","codigoAcesso":"DEMO12"}'
 ```

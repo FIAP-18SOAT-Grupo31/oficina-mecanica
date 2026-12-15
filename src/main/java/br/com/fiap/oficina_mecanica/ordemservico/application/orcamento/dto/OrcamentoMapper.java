@@ -11,11 +11,11 @@ public final class OrcamentoMapper {
 
     public static OrcamentoOutput toOutput(Orcamento orcamento) {
         List<ItemServicoOutput> servicos = orcamento.getServicos().stream()
-                .map(s -> new ItemServicoOutput(s.catalogoServicoId(), s.descricao(), s.valorMaoDeObra()))
+                .map(s -> new ItemServicoOutput(s.catalogoServicoId(), s.descricao(), s.valorMaoDeObra(), s.origem()))
                 .toList();
 
         List<ItemPecaOutput> pecas = orcamento.getPecas().stream()
-                .map(p -> new ItemPecaOutput(p.produtoEstoqueId(), p.nomePeca(), p.quantidade(), p.valorUnitario()))
+                .map(p -> new ItemPecaOutput(p.produtoEstoqueId(), p.nomePeca(), p.quantidade(), p.valorUnitario(), p.origem()))
                 .toList();
 
         return new OrcamentoOutput(

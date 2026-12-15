@@ -5,6 +5,9 @@ import br.com.fiap.oficina_mecanica.compartilhado.infrastructure.evento.Execucao
 import br.com.fiap.oficina_mecanica.ordemservico.domain.evento.OrdemServicoAprovada;
 import br.com.fiap.oficina_mecanica.ordemservico.domain.evento.OrdemServicoCancelada;
 import br.com.fiap.oficina_mecanica.ordemservico.domain.evento.OrdemServicoCriada;
+import br.com.fiap.oficina_mecanica.ordemservico.domain.evento.OrdemServicoEmDiagnostico;
+import br.com.fiap.oficina_mecanica.ordemservico.domain.evento.OrdemServicoEmExecucao;
+import br.com.fiap.oficina_mecanica.ordemservico.domain.evento.OrdemServicoEntregue;
 import br.com.fiap.oficina_mecanica.ordemservico.domain.evento.OrdemServicoFinalizada;
 import br.com.fiap.oficina_mecanica.ordemservico.domain.evento.OrdemServicoRecusada;
 import br.com.fiap.oficina_mecanica.veiculo.domain.VeiculoRepository;
@@ -82,6 +85,27 @@ public class NotificadorOrdemServicoAdapter {
             enviar(evento.ordemServicoId(), "Veículo pronto para retirada",
                     "Olá! O serviço foi finalizado e o seu " + veiculo + " está pronto para retirada.");
         });
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void aoIniciarDiagnostico(OrdemServicoEmDiagnostico evento) {
+        ExecucaoSegura.executar(LOG, "o aviso de diagnóstico iniciado", () ->
+                enviar(evento.ordemServicoId(), "Diagnóstico iniciado",
+                        "Olá! O seu veículo entrou em diagnóstico. Em breve enviaremos o orçamento."));
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void aoIniciarExecucao(OrdemServicoEmExecucao evento) {
+        ExecucaoSegura.executar(LOG, "o aviso de execução iniciada", () ->
+                enviar(evento.ordemServicoId(), "Serviço em execução",
+                        "Olá! O serviço no seu veículo foi iniciado."));
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void aoEntregar(OrdemServicoEntregue evento) {
+        ExecucaoSegura.executar(LOG, "o aviso de veículo entregue", () ->
+                enviar(evento.ordemServicoId(), "Veículo entregue",
+                        "Olá! Confirmamos a entrega do seu veículo. Obrigado pela preferência!"));
     }
 
     private String acessoAoAndamento(UUID ordemServicoId, String codigoAcesso) {

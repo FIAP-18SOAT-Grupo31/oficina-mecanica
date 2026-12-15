@@ -21,6 +21,11 @@ public class ReservaDePecasAdapter implements ReservaDePecas {
     }
 
     @Override
+    public boolean existe(UUID produtoEstoqueId) {
+        return repository.buscarPorId(produtoEstoqueId).isPresent();
+    }
+
+    @Override
     public ItemPeca reservar(UUID produtoEstoqueId, int quantidade) {
         ProdutoEstoque produto = buscar(produtoEstoqueId);
         produto.reservar(quantidade);

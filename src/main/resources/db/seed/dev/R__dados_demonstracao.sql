@@ -82,3 +82,79 @@ ON CONFLICT (id) DO NOTHING;
 INSERT INTO produtos_estoque (id, nome_peca, quantidade_disponivel, quantidade_reservada, valor_unitario)
 VALUES ('0192f0a0-0000-7000-8000-0000000000c1', 'ÓLEO 5W30 (LITRO)', 20, 4, 40.00)
 ON CONFLICT (id) DO NOTHING;
+
+-- Catálogo e estoque adicionais para testes
+INSERT INTO servicos (id, nome, descricao, valor_mao_de_obra)
+VALUES ('0192f0a0-0000-7000-8000-0000000000b2', 'Alinhamento e balanceamento', 'Alinhamento e balanceamento das quatro rodas', 120.00),
+       ('0192f0a0-0000-7000-8000-0000000000b3', 'Revisão de freios', 'Inspeção e troca de pastilhas', 180.00)
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO produtos_estoque (id, nome_peca, quantidade_disponivel, quantidade_reservada, valor_unitario)
+VALUES ('0192f0a0-0000-7000-8000-0000000000c2', 'FILTRO DE ÓLEO', 15, 0, 35.00),
+       ('0192f0a0-0000-7000-8000-0000000000c3', 'PASTILHA DE FREIO DIANTEIRA', 8, 0, 150.00),
+       ('0192f0a0-0000-7000-8000-0000000000c4', 'CORREIA DENTADA', 0, 0, 120.00)
+ON CONFLICT (id) DO NOTHING;
+
+-- Segundo cliente e veículo
+INSERT INTO clientes (id, nome, documento, email, telefone, rua, numero, complemento, bairro, cidade, cep, estado)
+VALUES ('0192f0a0-0000-7000-8000-0000000000d2', 'João Pereira', '11144477735', 'joao@exemplo.com', '11988880000',
+        'Av. Paulista', '1000', 'Apto 12', 'Bela Vista', 'São Paulo', '01310100', 'SP')
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO veiculos (id, cliente_id, placa, marca, modelo, ano)
+VALUES ('0192f0a0-0000-7000-8000-0000000000e2', '0192f0a0-0000-7000-8000-0000000000d2', 'XYZ9K88', 'Honda', 'Civic', 2020)
+ON CONFLICT (id) DO NOTHING;
+
+-- OS em vários status para testar a listagem priorizada
+INSERT INTO ordens_servico (id, cliente_id, veiculo_id, relato_problema, status, data_abertura, data_conclusao, codigo_acesso)
+VALUES ('0192f0a0-0000-7000-8000-0000000000a2', '0192f0a0-0000-7000-8000-0000000000d2',
+        '0192f0a0-0000-7000-8000-0000000000e2', 'Revisão preventiva: óleo e filtro', 'RECEBIDA',
+        CURRENT_TIMESTAMP - INTERVAL '5 hours', NULL, 'DEMO21'),
+       ('0192f0a0-0000-7000-8000-0000000000a3', '0192f0a0-0000-7000-8000-0000000000d2',
+        '0192f0a0-0000-7000-8000-0000000000e2', 'Barulho estranho no motor', 'RECEBIDA',
+        CURRENT_TIMESTAMP - INTERVAL '4 hours', NULL, 'DEMO22'),
+       ('0192f0a0-0000-7000-8000-0000000000a4', '0192f0a0-0000-7000-8000-0000000000d1',
+        '0192f0a0-0000-7000-8000-0000000000e1', 'Carro puxando para a direita', 'EM_DIAGNOSTICO',
+        CURRENT_TIMESTAMP - INTERVAL '1 day', NULL, 'DEMO23'),
+       ('0192f0a0-0000-7000-8000-0000000000a5', '0192f0a0-0000-7000-8000-0000000000d1',
+        '0192f0a0-0000-7000-8000-0000000000e1', 'Troca de pastilhas', 'EM_EXECUCAO',
+        CURRENT_TIMESTAMP - INTERVAL '2 days', NULL, 'DEMO24'),
+       ('0192f0a0-0000-7000-8000-0000000000a6', '0192f0a0-0000-7000-8000-0000000000d2',
+        '0192f0a0-0000-7000-8000-0000000000e2', 'Cliente desistiu do serviço', 'CANCELADA',
+        CURRENT_TIMESTAMP - INTERVAL '4 days', CURRENT_TIMESTAMP - INTERVAL '3 days', 'DEMO25'),
+       ('0192f0a0-0000-7000-8000-0000000000a7', '0192f0a0-0000-7000-8000-0000000000d2',
+        '0192f0a0-0000-7000-8000-0000000000e2', 'Pedido com item removido do catálogo (teste de 409)', 'EM_DIAGNOSTICO',
+        CURRENT_TIMESTAMP - INTERVAL '3 hours', NULL, 'DEMO26')
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO historico_status_ordem_servico (id, ordem_servico_id, status_anterior, status_novo, data_transicao)
+VALUES ('0192f0a0-0000-7000-8000-000000001a21', '0192f0a0-0000-7000-8000-0000000000a2', NULL, 'RECEBIDA', CURRENT_TIMESTAMP - INTERVAL '5 hours'),
+       ('0192f0a0-0000-7000-8000-000000001a31', '0192f0a0-0000-7000-8000-0000000000a3', NULL, 'RECEBIDA', CURRENT_TIMESTAMP - INTERVAL '4 hours'),
+       ('0192f0a0-0000-7000-8000-000000001a41', '0192f0a0-0000-7000-8000-0000000000a4', NULL, 'RECEBIDA', CURRENT_TIMESTAMP - INTERVAL '1 day'),
+       ('0192f0a0-0000-7000-8000-000000001a42', '0192f0a0-0000-7000-8000-0000000000a4', 'RECEBIDA', 'EM_DIAGNOSTICO', CURRENT_TIMESTAMP - INTERVAL '23 hours'),
+       ('0192f0a0-0000-7000-8000-000000001a51', '0192f0a0-0000-7000-8000-0000000000a5', NULL, 'RECEBIDA', CURRENT_TIMESTAMP - INTERVAL '2 days'),
+       ('0192f0a0-0000-7000-8000-000000001a52', '0192f0a0-0000-7000-8000-0000000000a5', 'RECEBIDA', 'EM_DIAGNOSTICO', CURRENT_TIMESTAMP - INTERVAL '47 hours'),
+       ('0192f0a0-0000-7000-8000-000000001a53', '0192f0a0-0000-7000-8000-0000000000a5', 'EM_DIAGNOSTICO', 'AGUARDANDO_APROVACAO', CURRENT_TIMESTAMP - INTERVAL '46 hours'),
+       ('0192f0a0-0000-7000-8000-000000001a54', '0192f0a0-0000-7000-8000-0000000000a5', 'AGUARDANDO_APROVACAO', 'APROVADA', CURRENT_TIMESTAMP - INTERVAL '45 hours'),
+       ('0192f0a0-0000-7000-8000-000000001a55', '0192f0a0-0000-7000-8000-0000000000a5', 'APROVADA', 'EM_EXECUCAO', CURRENT_TIMESTAMP - INTERVAL '44 hours'),
+       ('0192f0a0-0000-7000-8000-000000001a61', '0192f0a0-0000-7000-8000-0000000000a6', NULL, 'RECEBIDA', CURRENT_TIMESTAMP - INTERVAL '4 days'),
+       ('0192f0a0-0000-7000-8000-000000001a62', '0192f0a0-0000-7000-8000-0000000000a6', 'RECEBIDA', 'CANCELADA', CURRENT_TIMESTAMP - INTERVAL '3 days'),
+       ('0192f0a0-0000-7000-8000-000000001a71', '0192f0a0-0000-7000-8000-0000000000a7', NULL, 'RECEBIDA', CURRENT_TIMESTAMP - INTERVAL '3 hours'),
+       ('0192f0a0-0000-7000-8000-000000001a72', '0192f0a0-0000-7000-8000-0000000000a7', 'RECEBIDA', 'EM_DIAGNOSTICO', CURRENT_TIMESTAMP - INTERVAL '2 hours')
+ON CONFLICT (id) DO NOTHING;
+
+-- Itens solicitados na abertura: a2 (óleo + filtro, válidos) e a7 (serviço inexistente)
+INSERT INTO ordem_servico_servicos_solicitados (ordem_servico_id, catalogo_servico_id)
+SELECT v.os, v.servico FROM (VALUES
+    (CAST('0192f0a0-0000-7000-8000-0000000000a2' AS UUID), CAST('0192f0a0-0000-7000-8000-0000000000b1' AS UUID)),
+    (CAST('0192f0a0-0000-7000-8000-0000000000a7' AS UUID), CAST('0192f0a0-0000-7000-8000-00000000dead' AS UUID))
+) AS v(os, servico)
+WHERE NOT EXISTS (SELECT 1 FROM ordem_servico_servicos_solicitados s
+                  WHERE s.ordem_servico_id = v.os AND s.catalogo_servico_id = v.servico);
+
+INSERT INTO ordem_servico_pecas_solicitadas (ordem_servico_id, produto_estoque_id, quantidade)
+SELECT v.os, v.peca, v.qtd FROM (VALUES
+    (CAST('0192f0a0-0000-7000-8000-0000000000a2' AS UUID), CAST('0192f0a0-0000-7000-8000-0000000000c2' AS UUID), 1)
+) AS v(os, peca, qtd)
+WHERE NOT EXISTS (SELECT 1 FROM ordem_servico_pecas_solicitadas p
+                  WHERE p.ordem_servico_id = v.os AND p.produto_estoque_id = v.peca);

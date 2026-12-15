@@ -10,7 +10,7 @@ Todas as rotas de `/api`, menos `/api/auth/**` e `/api/publico/**`, exigem JWT c
 |---|---|---|---|
 | RF01 | O sistema deve identificar o cliente pelo CPF/CNPJ ao abrir a OS. | Must | atendido |
 | RF02 | O sistema deve cadastrar o veículo (placa, marca, modelo, ano) e aceitar a placa na abertura da OS. | Must | atendido |
-| RF03 | O sistema deve permitir incluir serviços do catálogo e peças/insumos do estoque no orçamento. | Must | atendido |
+| RF03 | O sistema deve permitir incluir serviços do catálogo e peças/insumos do estoque na abertura da OS (opcional, sem reservar estoque) e no orçamento. Sem itens informados, o orçamento usa os pedidos na abertura. | Must | atendido |
 | RF04 | O sistema deve calcular o total do orçamento (mão de obra + peças). | Must | atendido |
 | RF05 | O sistema deve enviar o orçamento ao cliente. | Must | atendido (e-mail por SMTP; no ambiente local cai no Mailpit) |
 | RF06 | O sistema deve permitir aprovar, aprovar em parte ou rejeitar o orçamento. | Must | atendido |
@@ -47,7 +47,7 @@ Todas as rotas de `/api`, menos `/api/auth/**` e `/api/publico/**`, exigem JWT c
 | Abrir OS | RF01, RF02 | `POST /api/ordens-servico` | `OrdemServicoIntegrationTest`, `CriarOrdemServicoUseCaseTest` |
 | Gerar orçamento | RF03, RF04, RNF04 | `POST /api/orcamentos` | `OrcamentoUseCasesTest` |
 | Aprovar ou rejeitar orçamento | RF06 | `POST /api/publico/orcamentos/{id}/aprovar` e `/rejeitar` | `OrcamentoUseCasesTest`, `OrdemServicoIntegrationTest` |
-| Acompanhar OS | RF08 | `POST /api/publico/ordens-servico/{id}/consultar` | `OrdemServicoIntegrationTest`, `ConsultarOrdemServicoClienteUseCaseTest` |
+| Acompanhar OS | RF08 | `POST /api/publico/ordens-servico/{id}/consultar`, `POST /api/publico/ordens-servico/{id}/status` | `OrdemServicoIntegrationTest`, `ConsultarOrdemServicoClienteUseCaseTest` |
 | Avançar status da OS | RF07 | `PATCH /api/ordens-servico/{id}/iniciar-execucao`, `/finalizar`, `/entregar`, `/cancelar` | `OrdemServicoCicloDeVidaTest`, `OrdemServicoIntegrationTest` |
 | Login | RF15, RNF01 | `POST /api/auth/login` | `SegurancaIntegrationTest` |
 

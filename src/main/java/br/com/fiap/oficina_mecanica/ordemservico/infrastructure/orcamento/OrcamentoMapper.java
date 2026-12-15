@@ -71,18 +71,18 @@ public class OrcamentoMapper {
     }
 
     private ItemServicoEntity toServicoEntity(ItemServico servico, boolean recusado) {
-        return new ItemServicoEntity(servico.catalogoServicoId(), servico.descricao(), servico.valorMaoDeObra(), recusado);
+        return new ItemServicoEntity(servico.catalogoServicoId(), servico.descricao(), servico.valorMaoDeObra(), recusado, servico.origem());
     }
 
     private ItemPecaEntity toPecaEntity(ItemPeca peca, boolean recusada) {
-        return new ItemPecaEntity(peca.produtoEstoqueId(), peca.nomePeca(), peca.quantidade(), peca.valorUnitario(), recusada);
+        return new ItemPecaEntity(peca.produtoEstoqueId(), peca.nomePeca(), peca.quantidade(), peca.valorUnitario(), recusada, peca.origem());
     }
 
     private ItemServico toServicoDomain(ItemServicoEntity entity) {
-        return new ItemServico(entity.getCatalogoServicoId(), entity.getDescricao(), entity.getValorMaoDeObra());
+        return new ItemServico(entity.getCatalogoServicoId(), entity.getDescricao(), entity.getValorMaoDeObra(), entity.getOrigem());
     }
 
     private ItemPeca toPecaDomain(ItemPecaEntity entity) {
-        return new ItemPeca(entity.getProdutoEstoqueId(), entity.getNomePeca(), entity.getQuantidade(), entity.getValorUnitario());
+        return new ItemPeca(entity.getProdutoEstoqueId(), entity.getNomePeca(), entity.getQuantidade(), entity.getValorUnitario(), entity.getOrigem());
     }
 }

@@ -1,10 +1,13 @@
 package br.com.fiap.oficina_mecanica.ordemservico.application.ordemservico.dto;
 
+import br.com.fiap.oficina_mecanica.ordemservico.application.orcamento.dto.ItemServicoInput;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+import java.util.List;
 import java.util.UUID;
 
 public record CriarOrdemServicoInput(
@@ -15,11 +18,20 @@ public record CriarOrdemServicoInput(
         @Schema(description = "Placa do veículo, padrão antigo ou Mercosul. Use este campo ou veiculoId.",
                 example = "ABC1D23") String placaVeiculo,
         @NotBlank(message = "é obrigatório")
-        @Size(min = 10, max = 500, message = "deve ter entre 10 e 500 caracteres") String relatoProblema
+        @Size(min = 10, max = 500, message = "deve ter entre 10 e 500 caracteres") String relatoProblema,
+        @Schema(description = "Serviços do catálogo já solicitados pelo cliente (opcional). Não geram orçamento nem reserva.")
+        @Valid List<ItemServicoInput> servicos,
+        @Schema(description = "Peças do estoque já solicitadas pelo cliente (opcional). Não reservam estoque na abertura.")
+        @Valid List<PecaSolicitadaInput> pecas
 ) {
 
     public CriarOrdemServicoInput(UUID clienteId, UUID veiculoId, String relatoProblema) {
-        this(clienteId, null, veiculoId, null, relatoProblema);
+        this(clienteId, null, veiculoId, null, relatoProblema, null, null);
+    }
+
+    public CriarOrdemServicoInput(UUID clienteId, String documentoCliente, UUID veiculoId, String placaVeiculo,
+                                  String relatoProblema) {
+        this(clienteId, documentoCliente, veiculoId, placaVeiculo, relatoProblema, null, null);
     }
 
     @Schema(hidden = true)

@@ -4,6 +4,9 @@ import br.com.fiap.oficina_mecanica.compartilhado.application.PublicadorEventos;
 import br.com.fiap.oficina_mecanica.compartilhado.domain.Horario;
 import br.com.fiap.oficina_mecanica.compartilhado.domain.exception.RecursoNaoEncontradoException;
 import br.com.fiap.oficina_mecanica.compartilhado.domain.exception.RegraNegocioException;
+import br.com.fiap.oficina_mecanica.ordemservico.domain.evento.OrdemServicoEmDiagnostico;
+import br.com.fiap.oficina_mecanica.ordemservico.domain.evento.OrdemServicoEmExecucao;
+import br.com.fiap.oficina_mecanica.ordemservico.domain.evento.OrdemServicoEntregue;
 import br.com.fiap.oficina_mecanica.ordemservico.domain.evento.OrdemServicoFinalizada;
 import br.com.fiap.oficina_mecanica.ordemservico.domain.ordemservico.OrdemServico;
 import br.com.fiap.oficina_mecanica.ordemservico.domain.ordemservico.OrdemServicoRepository;
@@ -55,17 +58,18 @@ class AvancoDeStatusOrdemServicoUseCasesTest {
         OrdemServico ordem = ordemComStatus(StatusOrdemServico.RECEBIDA);
         when(repository.buscarPorId(ordemId)).thenReturn(Optional.of(ordem));
 
-        new IniciarDiagnosticoOrdemServicoUseCase(repository).execute(ordemId);
+        new IniciarDiagnosticoOrdemServicoUseCase(repository, publicador).execute(ordemId);
 
         assertThat(ordem.getStatus()).isEqualTo(StatusOrdemServico.EM_DIAGNOSTICO);
         verify(repository).salvar(ordem);
+        verify(publicador).publicar(new OrdemServicoEmDiagnostico(ordemId));
     }
 
     @Test
     void iniciarDiagnosticoForaDeOrdemRecebidaFalhaSemPersistir() {
         ordemExistente(StatusOrdemServico.EM_DIAGNOSTICO);
 
-        assertThatThrownBy(() -> new IniciarDiagnosticoOrdemServicoUseCase(repository).execute(ordemId))
+        assertThatThrownBy(() -> new IniciarDiagnosticoOrdemServicoUseCase(repository, publicador).execute(ordemId))
                 .isInstanceOf(RegraNegocioException.class);
         verify(repository, never()).salvar(any());
     }
@@ -74,7 +78,7 @@ class AvancoDeStatusOrdemServicoUseCasesTest {
     void iniciarDiagnosticoDeOrdemInexistenteViraRecursoNaoEncontrado() {
         when(repository.buscarPorId(ordemId)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> new IniciarDiagnosticoOrdemServicoUseCase(repository).execute(ordemId))
+        assertThatThrownBy(() -> new IniciarDiagnosticoOrdemServicoUseCase(repository, publicador).execute(ordemId))
                 .isInstanceOf(RecursoNaoEncontradoException.class)
                 .hasMessage("Ordem de Serviço não encontrada.");
         verify(repository, never()).salvar(any());
@@ -85,17 +89,18 @@ class AvancoDeStatusOrdemServicoUseCasesTest {
         OrdemServico ordem = ordemComStatus(StatusOrdemServico.APROVADA);
         when(repository.buscarPorId(ordemId)).thenReturn(Optional.of(ordem));
 
-        new IniciarExecucaoOrdemServicoUseCase(repository).execute(ordemId);
+        new IniciarExecucaoOrdemServicoUseCase(repository, publicador).execute(ordemId);
 
         assertThat(ordem.getStatus()).isEqualTo(StatusOrdemServico.EM_EXECUCAO);
         verify(repository).salvar(ordem);
+        verify(publicador).publicar(new OrdemServicoEmExecucao(ordemId));
     }
 
     @Test
     void iniciarExecucaoSemAprovacaoFalhaSemPersistir() {
         ordemExistente(StatusOrdemServico.AGUARDANDO_APROVACAO);
 
-        assertThatThrownBy(() -> new IniciarExecucaoOrdemServicoUseCase(repository).execute(ordemId))
+        assertThatThrownBy(() -> new IniciarExecucaoOrdemServicoUseCase(repository, publicador).execute(ordemId))
                 .isInstanceOf(RegraNegocioException.class);
         verify(repository, never()).salvar(any());
     }
@@ -104,7 +109,7 @@ class AvancoDeStatusOrdemServicoUseCasesTest {
     void iniciarExecucaoDeOrdemInexistenteViraRecursoNaoEncontrado() {
         when(repository.buscarPorId(ordemId)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> new IniciarExecucaoOrdemServicoUseCase(repository).execute(ordemId))
+        assertThatThrownBy(() -> new IniciarExecucaoOrdemServicoUseCase(repository, publicador).execute(ordemId))
                 .isInstanceOf(RecursoNaoEncontradoException.class)
                 .hasMessage("Ordem de Serviço não encontrada.");
         verify(repository, never()).salvar(any());
@@ -149,17 +154,18 @@ class AvancoDeStatusOrdemServicoUseCasesTest {
         OrdemServico ordem = ordemComStatus(StatusOrdemServico.FINALIZADA);
         when(repository.buscarPorId(ordemId)).thenReturn(Optional.of(ordem));
 
-        new EntregarOrdemServicoUseCase(repository).execute(ordemId);
+        new EntregarOrdemServicoUseCase(repository, publicador).execute(ordemId);
 
         assertThat(ordem.getStatus()).isEqualTo(StatusOrdemServico.ENTREGUE);
         verify(repository).salvar(ordem);
+        verify(publicador).publicar(new OrdemServicoEntregue(ordemId));
     }
 
     @Test
     void entregarOrdemNaoFinalizadaFalhaSemPersistir() {
         ordemExistente(StatusOrdemServico.EM_EXECUCAO);
 
-        assertThatThrownBy(() -> new EntregarOrdemServicoUseCase(repository).execute(ordemId))
+        assertThatThrownBy(() -> new EntregarOrdemServicoUseCase(repository, publicador).execute(ordemId))
                 .isInstanceOf(RegraNegocioException.class);
         verify(repository, never()).salvar(any());
     }
@@ -168,7 +174,7 @@ class AvancoDeStatusOrdemServicoUseCasesTest {
     void entregarOrdemJaEntregueFalha() {
         ordemExistente(StatusOrdemServico.ENTREGUE);
 
-        assertThatThrownBy(() -> new EntregarOrdemServicoUseCase(repository).execute(ordemId))
+        assertThatThrownBy(() -> new EntregarOrdemServicoUseCase(repository, publicador).execute(ordemId))
                 .isInstanceOf(RegraNegocioException.class);
         verify(repository, never()).salvar(any());
     }
@@ -177,7 +183,7 @@ class AvancoDeStatusOrdemServicoUseCasesTest {
     void entregarOrdemInexistenteViraRecursoNaoEncontrado() {
         when(repository.buscarPorId(ordemId)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> new EntregarOrdemServicoUseCase(repository).execute(ordemId))
+        assertThatThrownBy(() -> new EntregarOrdemServicoUseCase(repository, publicador).execute(ordemId))
                 .isInstanceOf(RecursoNaoEncontradoException.class);
         verify(repository, never()).salvar(any());
     }

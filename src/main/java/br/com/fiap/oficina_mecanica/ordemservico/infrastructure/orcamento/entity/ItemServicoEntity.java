@@ -1,7 +1,10 @@
 package br.com.fiap.oficina_mecanica.ordemservico.infrastructure.orcamento.entity;
 
+import br.com.fiap.oficina_mecanica.ordemservico.domain.orcamento.OrigemItem;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -30,13 +33,18 @@ public class ItemServicoEntity {
     @Column(nullable = false)
     private boolean recusado;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private OrigemItem origem = OrigemItem.DIAGNOSTICO;
+
     protected ItemServicoEntity() {}
 
-    public ItemServicoEntity(UUID catalogoServicoId, String descricao, BigDecimal valorMaoDeObra, boolean recusado) {
+    public ItemServicoEntity(UUID catalogoServicoId, String descricao, BigDecimal valorMaoDeObra, boolean recusado, OrigemItem origem) {
         this.catalogoServicoId = catalogoServicoId;
         this.descricao = descricao;
         this.valorMaoDeObra = valorMaoDeObra;
         this.recusado = recusado;
+        this.origem = origem;
     }
 
     public UUID getId() { return id; }
@@ -44,4 +52,5 @@ public class ItemServicoEntity {
     public String getDescricao() { return descricao; }
     public BigDecimal getValorMaoDeObra() { return valorMaoDeObra; }
     public boolean isRecusado() { return recusado; }
+    public OrigemItem getOrigem() { return origem; }
 }
