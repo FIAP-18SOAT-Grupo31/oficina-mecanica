@@ -8,6 +8,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
@@ -38,11 +39,19 @@ public class UsuariosDemonstracao implements ApplicationRunner {
             LOG.warn("DEMO_PASSWORD não definida: os usuários de demonstração não foram criados.");
             return;
         }
-        USUARIOS.forEach((login, papel) -> {
-            if (!repository.existePorLogin(login)) {
-                repository.salvar(new Usuario(login, passwordEncoder.encode(senha), papel));
-                LOG.info("Usuário de demonstração criado: {} ({}).", login, papel);
-            }
-        });
+        USUARIOS.forEach(this::criarSeNaoExistir);
+    }
+
+    private void criarSeNaoExistir(String login, Papel papel) {
+        if (repository.existePorLogin(login)) {
+            return;
+        }
+        try {
+            repository.salvar(new Usuario(login, passwordEncoder.encode(senha), papel));
+            LOG.info("Usuário de demonstração criado: {} ({}).", login, papel);
+        } catch (DataIntegrityViolationException e) {
+            // com mais de uma réplica subindo ao mesmo tempo, outra instância pode ter criado o usuário antes
+            LOG.info("Usuário de demonstração {} já criado por outra instância.", login);
+        }
     }
 }
