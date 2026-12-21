@@ -4,7 +4,6 @@ metadata:
   name: oficina-config
 data:
   SPRING_PROFILES_ACTIVE: prd
-  # cada ambiente (overlay) informa o endereço do seu banco
   DB_URL: jdbc:postgresql://postgres:5432/oficina_mecanica
   APP_URL_BASE: http://localhost:8080
   EMAIL_SMTP_HABILITADO: "false"

@@ -6,13 +6,12 @@ namespace: oficina
 resources:
   - ../../base
 
-# a pipeline troca pela imagem publicada no ECR: kustomize edit set image
+# imagem e config.env são preenchidos no deploy
 images:
   - name: oficina-mecanica
     newName: oficina-mecanica
     newTag: latest
 
-# config.env vem das saídas do Terraform (endereço do RDS e do balanceador)
 configMapGenerator:
   - name: oficina-config
     behavior: merge

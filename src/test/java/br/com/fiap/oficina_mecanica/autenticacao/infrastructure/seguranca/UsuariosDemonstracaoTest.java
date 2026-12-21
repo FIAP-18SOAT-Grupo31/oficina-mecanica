@@ -28,7 +28,7 @@ class UsuariosDemonstracaoTest {
 
         new UsuariosDemonstracao(repository, passwordEncoder, "senha").run(null);
 
-        verify(repository, times(1)).salvar(any(Usuario.class));
+        verify(repository).salvar(any(Usuario.class));
     }
 
     @Test

@@ -34,7 +34,6 @@ resource "kind_cluster" "oficina" {
   }
 }
 
-# o HPA depende das métricas de CPU e memória que o metrics-server publica
 resource "helm_release" "metrics_server" {
   name       = "metrics-server"
   namespace  = "kube-system"

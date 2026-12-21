@@ -56,6 +56,7 @@ cluster: ## Cria o cluster Kubernetes local (kind) e o banco de dados com o Terr
 
 cluster-destroy: ## Remove o cluster local e o banco de dados
 	terraform -chdir=$(INFRA_LOCAL) destroy -auto-approve -input=false
+	rm -f $(OVERLAY)/segredos.env
 
 k8s-segredos: ## Gera os segredos do deploy local (senha do banco vem do Terraform)
 	@test -f $(OVERLAY)/segredos.env || { \

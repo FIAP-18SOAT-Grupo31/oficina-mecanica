@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
-# Publica a imagem no ECR e aplica o overlay aws no EKS criado por infra/aws.
-# Requer credenciais AWS no ambiente (no AWS Academy: AWS Details > AWS CLI) e terraform apply já feito.
+# requer credenciais AWS no ambiente e terraform apply feito
 set -euo pipefail
 
 RAIZ="$(cd "$(dirname "$0")/.." && pwd)"
 saida() { terraform -chdir="$RAIZ/infra/aws" output -raw "$1"; }
 
 repositorio=$(saida ecr_repository_url)
-tag=${TAG:-$(date +%Y%m%d-%H%M%S)}
+tag=$(date +%Y%m%d-%H%M%S)
 jdbc=$(saida jdbc_url)
 
 aws ecr get-login-password | docker login --username AWS --password-stdin "${repositorio%%/*}"
@@ -16,7 +15,7 @@ docker push "$repositorio:$tag"
 
 aws eks update-kubeconfig --name "$(saida cluster_name)"
 
-# trabalha numa cópia para não alterar o kustomization.yaml versionado
+# copia para não sujar o kustomization.yaml do repo
 trabalho=$(mktemp -d)
 trap 'rm -rf "$trabalho"' EXIT
 cp -r "$RAIZ/k8s" "$trabalho/k8s"
@@ -34,7 +33,7 @@ printf 'DB_URL=%s\nAPP_URL_BASE=http://localhost:8080\n' "$jdbc" > config.env
 sed -i "s#newName: oficina-mecanica#newName: $repositorio#; s#newTag: latest#newTag: \"$tag\"#" kustomization.yaml
 kubectl apply -k .
 
-# o endereço público só existe depois que a AWS cria o balanceador
+# espera o balanceador
 endereco=""
 for _ in $(seq 1 60); do
   endereco=$(kubectl -n oficina get service oficina-app -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')

@@ -1,13 +1,9 @@
-# O AWS Academy bloqueia iam:CreateRole, então o cluster e os nós usam o papel
-# que a conta já entrega (LabRole) em vez de papéis criados pelo Terraform.
+# o Academy não deixa criar role, usa a LabRole
 data "aws_iam_role" "lab" {
   name = var.iam_role_name
 }
 
-# Exceções conscientes do ambiente de estudo, avaliadas pelo Trivy:
-# - endpoint público: a pipeline do GitHub Actions e o kubectl da equipe chegam
-#   ao cluster pela internet, e a conta do laboratório não tem VPN nem runner próprio;
-# - segredos sem chave KMS própria: seguem cifrados pela chave gerenciada da AWS.
+# endpoint público porque o Actions e o kubectl acessam pela internet
 #trivy:ignore:AVD-AWS-0039 trivy:ignore:AVD-AWS-0040 trivy:ignore:AVD-AWS-0041
 #trivy:ignore:AWS-0039 trivy:ignore:AWS-0040 trivy:ignore:AWS-0041
 resource "aws_eks_cluster" "main" {
@@ -40,7 +36,6 @@ resource "aws_eks_node_group" "workers" {
     max_size     = var.node_max_size
   }
 
-  # o autoscaling muda a quantidade de nós sem o Terraform desfazer
   lifecycle {
     ignore_changes = [scaling_config[0].desired_size]
   }
@@ -48,7 +43,6 @@ resource "aws_eks_node_group" "workers" {
   depends_on = [aws_route_table_association.public]
 }
 
-# repositório da imagem da aplicação: os nós leem dele com o próprio LabRole
 resource "aws_ecr_repository" "app" {
   name                 = var.project_name
   image_tag_mutability = "IMMUTABLE"
@@ -59,7 +53,7 @@ resource "aws_ecr_repository" "app" {
   }
 }
 
-# o HPA depende das métricas de CPU e memória que o metrics-server publica
+# o HPA precisa do metrics-server
 resource "aws_eks_addon" "metrics_server" {
   cluster_name = aws_eks_cluster.main.name
   addon_name   = "metrics-server"

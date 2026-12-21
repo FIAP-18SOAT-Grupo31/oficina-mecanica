@@ -12,8 +12,7 @@ resource "aws_vpc" "main" {
   }
 }
 
-# Sub-redes públicas de propósito: sub-redes privadas exigiriam um NAT Gateway,
-# que consome o crédito do laboratório. O banco não recebe IP público.
+# sub-redes públicas para não pagar NAT Gateway
 #trivy:ignore:AVD-AWS-0164 trivy:ignore:AWS-0164
 resource "aws_subnet" "public" {
   count = length(local.zonas)

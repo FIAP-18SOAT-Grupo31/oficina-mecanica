@@ -14,11 +14,6 @@ variable "workers" {
   description = "Quantidade de nós de trabalho, além do control plane."
   type        = number
   default     = 1
-
-  validation {
-    condition     = var.workers >= 0 && var.workers <= 3
-    error_message = "Use de 0 a 3 nós de trabalho."
-  }
 }
 
 variable "porta_app" {

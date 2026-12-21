@@ -1,8 +1,7 @@
 name: Deploy na AWS
 
-# Disparo manual: as credenciais do AWS Academy valem só enquanto o laboratório
-# está ligado (cerca de 4 horas). Antes de rodar, atualize os segredos
-# AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY e AWS_SESSION_TOKEN do repositório.
+# manual: atualizar os secrets AWS_* antes, a credencial do Academy expira em ~4h
+# também usa JWT_SECRET e DEMO_PASSWORD
 on:
   workflow_dispatch:
     inputs:
@@ -55,7 +54,7 @@ jobs:
         if: inputs.acao == 'destroy'
         working-directory: infra/aws
         run: |
-          aws eks update-kubeconfig --name "$(terraform output -raw cluster_name)" && kubectl delete -k ../../k8s/overlays/aws --ignore-not-found || true
+          aws eks update-kubeconfig --name "$(terraform output -raw cluster_name)" && kubectl delete namespace oficina --ignore-not-found --timeout=300s || true
           terraform destroy -auto-approve -input=false
       - name: Provisionar rede, cluster, banco de dados e registro
         if: inputs.acao == 'apply'
@@ -67,9 +66,10 @@ jobs:
         run: |
           repositorio=$(terraform -chdir=infra/aws output -raw ecr_repository_url)
           aws ecr get-login-password | docker login --username AWS --password-stdin "${repositorio%%/*}"
-          docker build -t "$repositorio:$GITHUB_SHA" .
-          docker push "$repositorio:$GITHUB_SHA"
-          echo "referencia=$repositorio:$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          tag="$GITHUB_SHA-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT"
+          docker build -t "$repositorio:$tag" .
+          docker push "$repositorio:$tag"
+          echo "referencia=$repositorio:$tag" >> "$GITHUB_OUTPUT"
       - name: Aplicar os manifestos no EKS
         if: inputs.acao == 'apply'
         env:
@@ -92,12 +92,14 @@ jobs:
           kustomize edit set image "oficina-mecanica=$IMAGEM"
           kubectl apply -k .
 
-          # o endereço público só existe depois que a AWS cria o balanceador
+          # espera o balanceador
+          endereco=""
           for tentativa in $(seq 1 60); do
             endereco=$(kubectl -n oficina get service oficina-app -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')
             [ -n "$endereco" ] && break
             sleep 10
           done
+          [ -n "$endereco" ] || { echo "o balanceador não recebeu endereço" >&2; exit 1; }
           printf 'DB_URL=%s\nAPP_URL_BASE=http://%s\n' "$jdbc" "$endereco" > config.env
           kubectl apply -k .
           kubectl -n oficina rollout status deployment/oficina-app --timeout=600s

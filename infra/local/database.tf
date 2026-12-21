@@ -126,6 +126,4 @@ resource "kubernetes_stateful_set" "postgres" {
       }
     }
   }
-
-  depends_on = [helm_release.metrics_server]
 }

@@ -50,7 +50,6 @@ public class UsuariosDemonstracao implements ApplicationRunner {
             repository.salvar(new Usuario(login, passwordEncoder.encode(senha), papel));
             LOG.info("Usuário de demonstração criado: {} ({}).", login, papel);
         } catch (DataIntegrityViolationException e) {
-            // com mais de uma réplica subindo ao mesmo tempo, outra instância pode ter criado o usuário antes
             LOG.info("Usuário de demonstração {} já criado por outra instância.", login);
         }
     }

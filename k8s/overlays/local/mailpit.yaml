@@ -1,4 +1,3 @@
-# caixa de e-mails de teste: recebe as notificações de status e de orçamento
 apiVersion: apps/v1
 kind: Deployment
 metadata:

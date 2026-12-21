@@ -44,6 +44,6 @@ resource "aws_db_instance" "postgres" {
   vpc_security_group_ids = [aws_security_group.postgres.id]
   db_subnet_group_name   = aws_db_subnet_group.postgres.name
 
-  # ambiente de estudo: sem snapshot final para o destroy não ficar preso
+  # sem snapshot final, senão o destroy trava
   skip_final_snapshot = true
 }

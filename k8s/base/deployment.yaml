@@ -5,7 +5,7 @@ metadata:
   labels:
     app: oficina-app
 spec:
-  # sem "replicas": quem define a quantidade de pods é o HPA
+  # replicas fica com o HPA
   selector:
     matchLabels:
       app: oficina-app
@@ -54,7 +54,7 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
-          # a subida (Flyway + contexto do Spring) tem até 150s antes do liveness valer
+          # até 150s para subir
           startupProbe:
             httpGet:
               path: /actuator/health/liveness

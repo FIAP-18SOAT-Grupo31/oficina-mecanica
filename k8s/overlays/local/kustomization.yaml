@@ -7,7 +7,6 @@ resources:
   - ../../base
   - mailpit.yaml
 
-# imagem carregada no kind com "kind load docker-image"
 images:
   - name: oficina-mecanica
     newName: oficina-mecanica

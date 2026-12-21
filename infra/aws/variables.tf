@@ -56,11 +56,6 @@ variable "node_max_size" {
   description = "Quantidade máxima de nós."
   type        = number
   default     = 3
-
-  validation {
-    condition     = var.node_max_size >= var.node_min_size
-    error_message = "node_max_size deve ser maior ou igual a node_min_size."
-  }
 }
 
 variable "db_name" {
