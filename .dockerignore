@@ -1,0 +1,17 @@
+.git
+.github
+.idea
+.vscode
+target
+docs
+infra
+k8s
+scripts
+*.md
+.env
+.env.*
+docker-compose*.yml
+compose*.yml
+Makefile
+**/.terraform
+**/*.tfstate*

@@ -7,10 +7,12 @@ RUN mvn -B -q package -DskipTests
 
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
-RUN addgroup -S oficina && adduser -S oficina -G oficina
+RUN addgroup -S -g 10001 oficina && adduser -S -u 10001 oficina -G oficina
 COPY --from=build /build/target/*.jar app.jar
-USER oficina
+USER 10001
 EXPOSE 8080
+# a JVM dimensiona o heap pelo limite de memoria do container (docker ou pod)
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=70 -XX:+ExitOnOutOfMemoryError"
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
-  CMD nc -z localhost 8080 || exit 1
+  CMD wget -q -O /dev/null http://localhost:8080/actuator/health/liveness || exit 1
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

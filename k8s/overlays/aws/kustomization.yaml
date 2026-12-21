@@ -1,0 +1,35 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: oficina
+
+resources:
+  - ../../base
+
+# a pipeline troca pela imagem publicada no ECR: kustomize edit set image
+images:
+  - name: oficina-mecanica
+    newName: oficina-mecanica
+    newTag: latest
+
+# config.env vem das saídas do Terraform (endereço do RDS e do balanceador)
+configMapGenerator:
+  - name: oficina-config
+    behavior: merge
+    envs:
+      - config.env
+
+secretGenerator:
+  - name: oficina-secret
+    behavior: replace
+    envs:
+      - segredos.env
+
+patches:
+  - target:
+      kind: Service
+      name: oficina-app
+    patch: |-
+      - op: replace
+        path: /spec/type
+        value: LoadBalancer

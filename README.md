@@ -101,6 +101,20 @@ Também há atalhos no `Makefile`: `make up`, `make down`, `make logs` e `make r
 - `admin` e `atendente` conseguem logar;
 - o Actuator devolve 403 para `ATENDENTE`, 200 para `ADMIN` e 401 para token inválido.
 
+## Kubernetes e Terraform
+
+A aplicação também roda em Kubernetes, com o cluster e o banco de dados provisionados pelo Terraform:
+
+```bash
+make cluster        # cluster local (kind) e PostgreSQL pelo Terraform
+make k8s-deploy     # imagem, manifestos e HPA
+make k8s-status
+```
+
+- Manifestos (Deployment, Service, ConfigMap, Secret e HPA): [`k8s/`](k8s)
+- Terraform do ambiente local e da AWS, com os recursos criados e como aplicar: [`infra/`](infra/README.md)
+- Pipeline de CI/CD: [`.github/workflows/ci.yml`](.github/workflows/ci.yml) (testes, imagem, cluster, banco e manifestos) e [`.github/workflows/deploy-aws.yml`](.github/workflows/deploy-aws.yml) (deploy manual na AWS)
+
 ## Como executar os testes
 
 ```bash

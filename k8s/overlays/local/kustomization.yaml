@@ -1,0 +1,50 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: oficina
+
+resources:
+  - ../../base
+  - mailpit.yaml
+
+# imagem carregada no kind com "kind load docker-image"
+images:
+  - name: oficina-mecanica
+    newName: oficina-mecanica
+    newTag: local
+
+configMapGenerator:
+  - name: oficina-config
+    behavior: merge
+    literals:
+      - DB_URL=jdbc:postgresql://postgres.oficina-db.svc.cluster.local:5432/oficina_mecanica
+      - EMAIL_SMTP_HABILITADO=true
+      - MAIL_HOST=mailpit
+      - MAIL_PORT=1025
+
+secretGenerator:
+  - name: oficina-secret
+    behavior: replace
+    envs:
+      - segredos.env
+
+patches:
+  # o kind publica a porta 30080 do nó na máquina (infra/local/cluster.tf)
+  - target:
+      kind: Service
+      name: oficina-app
+    patch: |-
+      - op: replace
+        path: /spec/type
+        value: NodePort
+      - op: add
+        path: /spec/ports/0/nodePort
+        value: 30080
+  # a máquina local tem menos memória que o cluster na nuvem
+  - target:
+      kind: HorizontalPodAutoscaler
+      name: oficina-app
+    patch: |-
+      - op: replace
+        path: /spec/maxReplicas
+        value: 5
