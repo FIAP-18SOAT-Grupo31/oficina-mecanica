@@ -13,6 +13,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.HashMap;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -42,7 +44,18 @@ class LimiteRequisicoesFilterTest {
         }
     }
 
+    private static final class ContadorEmMemoria implements ContadorRequisicoes {
+
+        private final Map<String, Integer> totais = new HashMap<>();
+
+        @Override
+        public int registrar(String chave, long inicioJanela) {
+            return totais.merge(chave + "|" + inicioJanela, 1, Integer::sum);
+        }
+    }
+
     private final RelogioAjustavel relogio = new RelogioAjustavel();
+    private final ContadorRequisicoes contador = new ContadorEmMemoria();
     private final EscritorErroResposta escritor = new EscritorErroResposta(JsonMapper.builder().build());
 
     private int chamar(LimiteRequisicoesFilter filtro, String uri, String ip) throws Exception {
@@ -59,7 +72,7 @@ class LimiteRequisicoesFilterTest {
 
     @Test
     void bloqueiaDepoisDoLimiteSeparandoPorIpERota() throws Exception {
-        LimiteRequisicoesFilter filtro = new LimiteRequisicoesFilter(2, relogio, escritor);
+        LimiteRequisicoesFilter filtro = new LimiteRequisicoesFilter(2, relogio, escritor, contador);
 
         assertThat(chamar(filtro, "/api/auth/login", "1.1.1.1")).isEqualTo(200);
         assertThat(chamar(filtro, "/api/auth/login", "1.1.1.1")).isEqualTo(200);
@@ -70,7 +83,7 @@ class LimiteRequisicoesFilterTest {
 
     @Test
     void liberaNovamenteNaProximaJanela() throws Exception {
-        LimiteRequisicoesFilter filtro = new LimiteRequisicoesFilter(1, relogio, escritor);
+        LimiteRequisicoesFilter filtro = new LimiteRequisicoesFilter(1, relogio, escritor, contador);
 
         assertThat(chamar(filtro, "/api/auth/login", "1.1.1.1")).isEqualTo(200);
         assertThat(chamar(filtro, "/api/auth/login", "1.1.1.1")).isEqualTo(429);
@@ -80,7 +93,7 @@ class LimiteRequisicoesFilterTest {
 
     @Test
     void bloqueioVoltaErroRespostaComRetryAfter() throws Exception {
-        LimiteRequisicoesFilter filtro = new LimiteRequisicoesFilter(1, relogio, escritor);
+        LimiteRequisicoesFilter filtro = new LimiteRequisicoesFilter(1, relogio, escritor, contador);
         executar(filtro, "/api/auth/login", "1.1.1.1");
 
         MockHttpServletResponse response = executar(filtro, "/api/auth/login", "1.1.1.1");
@@ -91,8 +104,19 @@ class LimiteRequisicoesFilterTest {
     }
 
     @Test
+    void duasInstanciasComOMesmoContadorDividemOLimite() throws Exception {
+        LimiteRequisicoesFilter primeira = new LimiteRequisicoesFilter(2, relogio, escritor, contador);
+        LimiteRequisicoesFilter segunda = new LimiteRequisicoesFilter(2, relogio, escritor, contador);
+
+        assertThat(chamar(primeira, "/api/auth/login", "1.1.1.1")).isEqualTo(200);
+        assertThat(chamar(segunda, "/api/auth/login", "1.1.1.1")).isEqualTo(200);
+        assertThat(chamar(primeira, "/api/auth/login", "1.1.1.1")).isEqualTo(429);
+        assertThat(chamar(segunda, "/api/auth/login", "1.1.1.1")).isEqualTo(429);
+    }
+
+    @Test
     void naoLimitaRotasAutenticadasPorJwt() throws Exception {
-        LimiteRequisicoesFilter filtro = new LimiteRequisicoesFilter(0, relogio, escritor);
+        LimiteRequisicoesFilter filtro = new LimiteRequisicoesFilter(0, relogio, escritor, contador);
 
         assertThat(chamar(filtro, "/api/orcamentos", "1.1.1.1")).isEqualTo(200);
     }
