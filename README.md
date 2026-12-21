@@ -1,6 +1,6 @@
 # Oficina Mecânica
 
-Back-end do Tech Challenge da fase 1 da pós SOAT (FIAP), grupo 31.
+Back-end do Tech Challenge da pós SOAT (FIAP), grupo 31. Começou na fase 1 e ganhou Kubernetes, Terraform e deploy na pipeline na fase 2.
 
 ## Objetivo
 
@@ -45,6 +45,65 @@ Os testes ArchUnit conferem o padrão de erros da API.
 - Requisitos: [`docs/arquitetura/requisitos.md`](docs/arquitetura/requisitos.md)
 - DDD: [`docs/ddd`](docs/ddd)
 
+### Infraestrutura
+
+Os manifestos são os mesmos no ambiente local e na AWS. Só mudam o cluster e o banco.
+
+```mermaid
+flowchart TB
+    usuario["Atendente e cliente"]
+
+    subgraph cluster["Cluster Kubernetes (kind local ou EKS)"]
+        subgraph ns["namespace oficina"]
+            svc["Service oficina-app<br/>NodePort no kind, LoadBalancer no EKS"]
+            pods["Deployment oficina-app<br/>2 a 6 pods (5 no kind)"]
+            hpa["HPA<br/>CPU 70%, memória 85%"]
+            cfg["ConfigMap e Secret"]
+        end
+        metrics["metrics-server"]
+    end
+
+    banco[("PostgreSQL 16<br/>StatefulSet no kind, RDS na AWS")]
+    registro["Registro de imagens<br/>carga direta no kind, ECR na AWS"]
+    smtp["Servidor de e-mail<br/>Mailpit no ambiente local"]
+
+    usuario -- "HTTP" --> svc
+    svc --> pods
+    cfg -. "variáveis de ambiente" .-> pods
+    metrics -- "uso de CPU e memória" --> hpa
+    hpa -- "ajusta as réplicas" --> pods
+    pods -- "JDBC" --> banco
+    pods -. "SMTP" .-> smtp
+    registro -. "imagem" .-> pods
+```
+
+| Recurso | Ambiente local (`infra/local`) | AWS (`infra/aws`) |
+|---|---|---|
+| Cluster | kind, 1 control plane e 1 worker | EKS com nós `t3.medium` (2, de 1 a 3) |
+| Banco de dados | PostgreSQL em StatefulSet com volume | RDS PostgreSQL, acessível só de dentro da VPC |
+| Imagem | carregada no kind | ECR |
+| Entrada | NodePort em `localhost` | balanceador da AWS |
+| Métricas para o HPA | metrics-server (Helm) | metrics-server (addon do EKS) |
+
+Os recursos de cada ambiente e os comandos estão em [`infra/README.md`](infra/README.md).
+
+### Fluxo de deploy
+
+```mermaid
+flowchart LR
+    pr["Pull request ou push<br/>na dev e na main"] --> testes["Build, testes<br/>e cobertura"]
+    pr --> seguranca["Trivy, segredos<br/>e Dockerfile"]
+    testes --> imagem["Build da<br/>imagem Docker"]
+    imagem --> terraform["Terraform:<br/>cluster kind e banco"]
+    terraform --> manifestos["kubectl apply -k<br/>k8s/overlays/local"]
+    manifestos --> smoke["Rollout e<br/>smoke test"]
+    imagem -. "somente em push" .-> ghcr["Publica a imagem<br/>no GHCR"]
+```
+
+A pipeline [`ci.yml`](.github/workflows/ci.yml) sobe um cluster kind no runner a cada execução e faz o deploy nele, sem precisar de conta na AWS. O Spotless e o CodeQL rodam em paralelo e não aparecem no desenho.
+
+O deploy na AWS é manual ([`deploy-aws.yml`](.github/workflows/deploy-aws.yml)) e usa o overlay `aws`. As credenciais do AWS Academy mudam a cada sessão.
+
 ## Tecnologias
 
 - Java 21 e Spring Boot 4.1 (Web MVC, Data JPA, Validation, Security com OAuth2 Resource Server/JWT, Actuator)
@@ -52,7 +111,9 @@ Os testes ArchUnit conferem o padrão de erros da API.
 - springdoc-openapi (Swagger UI)
 - JUnit 5, Mockito, AssertJ, H2 (testes), Testcontainers, ArchUnit e JaCoCo
 - Docker e Docker Compose
-- GitHub Actions: build, testes e cobertura, Spotless, Trivy e CodeQL
+- Kubernetes (kind e EKS) com kustomize
+- Terraform
+- GitHub Actions: build, testes e cobertura, Spotless, Trivy, CodeQL e deploy no cluster
 
 ## Pré-requisitos
 

@@ -4,7 +4,7 @@ O Terraform desta pasta provisiona o cluster Kubernetes e o banco de dados. Os m
 
 | Pasta | Onde roda | Para que serve |
 |---|---|---|
-| [`local`](local) | Docker da própria máquina (kind) | desenvolvimento, pipeline de CI/CD e demonstração sem custo |
+| [`local`](local) | Docker da própria máquina (kind) | desenvolvimento e pipeline |
 | [`aws`](aws) | AWS (EKS e RDS), incluindo o AWS Academy | ambiente em nuvem |
 
 ## Ambiente local (`infra/local`)
@@ -81,7 +81,7 @@ Pré-requisitos: Terraform 1.5+, AWS CLI e credenciais válidas (`aws sts get-ca
 
 ### AWS Academy
 
-A conta do laboratório não permite criar usuários nem papéis no IAM. Por isso o cluster e os nós usam o papel `LabRole`, que a conta já entrega (variável `iam_role_name`), e o Terraform não cria nenhum recurso de IAM.
+A conta do laboratório não deixa criar usuários nem papéis no IAM, então o cluster e os nós usam a `LabRole` (variável `iam_role_name`).
 
 As credenciais do laboratório mudam a cada sessão. Copie-as de **AWS Details > AWS CLI** para `~/.aws/credentials` antes de aplicar.
 
@@ -94,7 +94,7 @@ make aws-deploy    # imagem no ECR, manifestos no EKS e endereço público
 make aws-status    # nós, pods, services e HPA
 ```
 
-A criação do cluster e do banco leva cerca de 20 minutos. O deploy completo (Terraform, imagem no ECR e manifestos de `k8s/overlays/aws`) também roda pela pipeline **Deploy na AWS**, disparada manualmente no GitHub Actions. Ela usa os segredos `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`, `JWT_SECRET` e `DEMO_PASSWORD` do repositório e guarda o estado do Terraform em um bucket S3.
+A criação do cluster e do banco leva cerca de 15 minutos. O deploy completo (Terraform, imagem no ECR e manifestos de `k8s/overlays/aws`) também roda pela pipeline `Deploy na AWS`, disparada manualmente no GitHub Actions. Ela usa os segredos `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`, `JWT_SECRET` e `DEMO_PASSWORD` do repositório e guarda o estado do Terraform em um bucket S3. O `make aws-apply` guarda o estado na própria máquina, então destrua pelo mesmo caminho que criou.
 
 ### Como remover
 
@@ -106,4 +106,4 @@ O alvo apaga antes o namespace da aplicação, para a AWS remover o balanceador 
 
 ## Segredos
 
-Nenhuma senha fica no repositório. A senha do banco é gerada pelo Terraform e lida com `terraform output -raw db_password`; o `JWT_SECRET` é gerado no deploy. Os arquivos `segredos.env` de cada overlay estão no `.gitignore` e têm um `segredos.env.example` ao lado.
+A senha do banco é gerada pelo Terraform e lida com `terraform output -raw db_password`. O `JWT_SECRET` é gerado no deploy local; na pipeline da AWS vem dos segredos do repositório. A única senha que aparece nos arquivos é a `dev123` dos usuários de demonstração. Os arquivos `segredos.env` de cada overlay estão no `.gitignore` e têm um `segredos.env.example` ao lado.
