@@ -94,7 +94,7 @@ make aws-deploy    # imagem no ECR, manifestos no EKS e endereço público
 make aws-status    # nós, pods, services e HPA
 ```
 
-A criação do cluster e do banco leva cerca de 15 minutos. O deploy completo (Terraform, imagem no ECR e manifestos de `k8s/overlays/aws`) também roda pela pipeline `Deploy na AWS`, disparada manualmente no GitHub Actions. Ela usa os segredos `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`, `JWT_SECRET` e `DEMO_PASSWORD` do repositório e guarda o estado do Terraform em um bucket S3. O `make aws-apply` guarda o estado na própria máquina, então destrua pelo mesmo caminho que criou.
+A criação do cluster e do banco leva cerca de 15 minutos. O deploy completo (Terraform, imagem no ECR e manifestos de `k8s/overlays/aws`) também roda pela pipeline `Deploy na AWS`, disparada manualmente no GitHub Actions. Ela usa os segredos `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`, `JWT_SECRET` e `DEMO_PASSWORD` do repositório e guarda o estado do Terraform em um bucket S3. Essa pipeline é opcional: como as credenciais do AWS Academy valem só durante a sessão do lab, os três segredos da AWS precisam ser regravados a cada sessão, o que o `bash scripts/secrets-aws.sh` faz a partir do `~/.aws/credentials`. O `make aws-apply` guarda o estado na própria máquina, então destrua pelo mesmo caminho que criou.
 
 ### Como remover
 
