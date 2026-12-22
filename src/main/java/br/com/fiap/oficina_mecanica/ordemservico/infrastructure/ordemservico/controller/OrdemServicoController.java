@@ -89,7 +89,7 @@ public class OrdemServicoController {
 
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'ATENDENTE')")
-    @Operation(summary = "Lista as ordens de serviço priorizadas (EM_EXECUCAO, APROVADA, AGUARDANDO_APROVACAO, EM_DIAGNOSTICO, RECEBIDA, FINALIZADA; mais antigas primeiro), ocultando status finais a menos que filtrados por status")
+    @Operation(summary = "Lista as ordens de serviço priorizadas (EM_EXECUCAO, APROVADA, AGUARDANDO_APROVACAO, EM_DIAGNOSTICO, RECEBIDA; mais antigas primeiro), ocultando status finais a menos que filtrados por status")
     public ResponseEntity<PaginaOutput<OrdemServicoResumoOutput>> listarOrdensServico(
             @RequestParam(required = false) StatusOrdemServico status,
             @RequestParam(defaultValue = "0") @Min(value = 0, message = "deve ser maior ou igual a 0") int pagina,

@@ -24,7 +24,7 @@ public class OrdemServicoRepositoryAdapter implements OrdemServicoRepository {
 
     private static final List<StatusOrdemServico> STATUS_ATIVOS = List.of(
             StatusOrdemServico.EM_EXECUCAO, StatusOrdemServico.APROVADA, StatusOrdemServico.AGUARDANDO_APROVACAO,
-            StatusOrdemServico.EM_DIAGNOSTICO, StatusOrdemServico.RECEBIDA, StatusOrdemServico.FINALIZADA);
+            StatusOrdemServico.EM_DIAGNOSTICO, StatusOrdemServico.RECEBIDA);
 
     private final OrdemServicoJpaRepository jpaRepository;
     private final HistoricoStatusJpaRepository historicoRepository;

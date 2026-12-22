@@ -417,6 +417,29 @@ class OrdemServicoIntegrationTest {
     }
 
     @Test
+    void listaSemFiltroEscondeFinalizadasEEntregues() throws Exception {
+        String emExecucao = criarOrdemAprovada();
+        acao(emExecucao, "iniciar-execucao", jwtAtendente(), 204);
+        String finalizada = criarOrdemAprovada();
+        acao(finalizada, "iniciar-execucao", jwtAtendente(), 204);
+        acao(finalizada, "finalizar", jwtAtendente(), 204);
+        String entregue = criarOrdemAprovada();
+        acao(entregue, "iniciar-execucao", jwtAtendente(), 204);
+        acao(entregue, "finalizar", jwtAtendente(), 204);
+        acao(entregue, "entregar", jwtAtendente(), 204);
+
+        String json = mvc.perform(get("/api/ordens-servico").param("tamanho", "100").with(jwtAtendente()))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        org.assertj.core.api.Assertions.assertThat(json).contains(emExecucao).doesNotContain(finalizada, entregue);
+
+        mvc.perform(get("/api/ordens-servico").param("status", "FINALIZADA").param("tamanho", "100").with(jwtAtendente()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.conteudo[?(@.id=='" + finalizada + "')]").exists());
+    }
+
+    @Test
     void paginaAlemDoFimVoltaVaziaSemErro() throws Exception {
         mvc.perform(get("/api/ordens-servico").param("pagina", "100000").with(jwtAtendente()))
                 .andExpect(status().isOk())
