@@ -34,3 +34,13 @@ build/
 
 ### Ambiente local ###
 .env
+
+### Terraform e Kubernetes ###
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+infra/local/kubeconfig
+k8s/overlays/*/segredos.env
+k8s/overlays/*/config.env
