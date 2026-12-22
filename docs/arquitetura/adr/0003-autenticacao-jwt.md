@@ -34,5 +34,5 @@ Positivas:
 Negativas:
 
 - Não existe refresh token nem revogação: um token vazado vale até expirar.
-- O limite de requisições fica em memória e vale por instância.
+- O limite de requisições é contado no banco (tabela `limite_requisicoes`) e vale para todas as instâncias juntas. Custa uma escrita por requisição nas rotas abertas.
 - O código de acesso funciona como senha do cliente. Por isso ele é mascarado no log do e-mail e não aparece no detalhe administrativo da OS.
