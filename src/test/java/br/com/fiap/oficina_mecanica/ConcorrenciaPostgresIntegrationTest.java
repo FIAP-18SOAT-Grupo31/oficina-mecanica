@@ -19,8 +19,10 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -100,10 +102,23 @@ class ConcorrenciaPostgresIntegrationTest {
     void contadorDeRequisicoesNaoPerdeChamadasSimultaneas() throws Exception {
         String chave = "10.0.0.1|auth|" + UUID.randomUUID();
         long janela = 60_000;
+        Set<Integer> totais = ConcurrentHashMap.newKeySet();
 
-        sucessosAoMesmoTempo(() -> contador.registrar(chave, janela) > 0);
+        sucessosAoMesmoTempo(() -> totais.add(contador.registrar(chave, janela)));
 
+        assertThat(totais).hasSize(CHAMADAS).contains(1, CHAMADAS);
         assertThat(contador.registrar(chave, janela)).isEqualTo(CHAMADAS + 1);
+    }
+
+    @Test
+    void contadorRecomecaNaJanelaSeguinteEIgnoraRelogioAtrasado() {
+        String chave = "10.0.0.2|auth|" + UUID.randomUUID();
+        long janela = 60_000;
+        contador.registrar(chave, janela);
+        contador.registrar(chave, janela);
+
         assertThat(contador.registrar(chave, janela * 2)).isEqualTo(1);
+        assertThat(contador.registrar(chave, janela)).isEqualTo(2);
+        assertThat(contador.registrar(chave, janela * 2)).isEqualTo(3);
     }
 }

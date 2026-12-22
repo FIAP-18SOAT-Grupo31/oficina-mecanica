@@ -47,15 +47,17 @@ class LimiteRequisicoesFilterTest {
     private static final class ContadorEmMemoria implements ContadorRequisicoes {
 
         private final Map<String, Integer> totais = new HashMap<>();
+        private int chamadas;
 
         @Override
         public int registrar(String chave, long inicioJanela) {
+            chamadas++;
             return totais.merge(chave + "|" + inicioJanela, 1, Integer::sum);
         }
     }
 
     private final RelogioAjustavel relogio = new RelogioAjustavel();
-    private final ContadorRequisicoes contador = new ContadorEmMemoria();
+    private final ContadorEmMemoria contador = new ContadorEmMemoria();
     private final EscritorErroResposta escritor = new EscritorErroResposta(JsonMapper.builder().build());
 
     private int chamar(LimiteRequisicoesFilter filtro, String uri, String ip) throws Exception {
@@ -112,6 +114,35 @@ class LimiteRequisicoesFilterTest {
         assertThat(chamar(segunda, "/api/auth/login", "1.1.1.1")).isEqualTo(200);
         assertThat(chamar(primeira, "/api/auth/login", "1.1.1.1")).isEqualTo(429);
         assertThat(chamar(segunda, "/api/auth/login", "1.1.1.1")).isEqualTo(429);
+    }
+
+    @Test
+    void quemJaEstourouNaoVoltaAoContadorNaMesmaJanela() throws Exception {
+        LimiteRequisicoesFilter filtro = new LimiteRequisicoesFilter(1, relogio, escritor, contador);
+        chamar(filtro, "/api/auth/login", "1.1.1.1");
+        chamar(filtro, "/api/auth/login", "1.1.1.1");
+
+        assertThat(chamar(filtro, "/api/auth/login", "1.1.1.1")).isEqualTo(429);
+        assertThat(chamar(filtro, "/api/auth/login", "1.1.1.1")).isEqualTo(429);
+        assertThat(contador.chamadas).isEqualTo(2);
+    }
+
+    @Test
+    void contaRotaEscritaComCaractereCodificado() throws Exception {
+        LimiteRequisicoesFilter filtro = new LimiteRequisicoesFilter(1, relogio, escritor, contador);
+
+        assertThat(chamar(filtro, "/api/auth/%6Cogin", "1.1.1.1")).isEqualTo(200);
+        assertThat(chamar(filtro, "/api/auth/login", "1.1.1.1")).isEqualTo(429);
+        assertThat(chamar(filtro, "/api/%70ublico/ordens-servico/ABC", "1.1.1.1")).isEqualTo(200);
+        assertThat(chamar(filtro, "/api/publico/ordens-servico/ABC", "1.1.1.1")).isEqualTo(429);
+    }
+
+    @Test
+    void enderecosForaDoFormatoDeIpDividemAMesmaContagem() throws Exception {
+        LimiteRequisicoesFilter filtro = new LimiteRequisicoesFilter(1, relogio, escritor, contador);
+
+        assertThat(chamar(filtro, "/api/auth/login", "x".repeat(200))).isEqualTo(200);
+        assertThat(chamar(filtro, "/api/auth/login", "outro valor qualquer")).isEqualTo(429);
     }
 
     @Test
