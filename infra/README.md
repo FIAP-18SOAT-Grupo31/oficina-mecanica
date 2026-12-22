@@ -104,10 +104,7 @@ make aws-destroy
 
 O alvo apaga antes o namespace da aplicação, para a AWS remover o balanceador criado pelo Service, e depois roda o `terraform destroy`. Se o namespace não sair, ele para sem destruir o resto.
 
-### Limitações conhecidas
-
-- O balanceador atende só em HTTP. A conta do Academy não tem domínio nem certificado para terminar TLS, então o endereço serve para demonstração e não deve receber senha real.
-- A aplicação enxerga o IP do nó, não o do cliente, porque o balanceador repassa TCP e o kube-proxy troca a origem. Com isso o limite de requisições do login e das rotas públicas vale para todos os clientes juntos. Preservar o IP pede um NLB com `externalTrafficPolicy: Local`, que ainda não foi testado no lab.
+O balanceador é um NLB e atende só em HTTP: a conta do Academy não tem domínio nem certificado para terminar TLS, então o endereço serve para demonstração. O Service usa `externalTrafficPolicy: Local` para a aplicação receber o IP do cliente, que o limite de requisições usa.
 
 ## Segredos
 
