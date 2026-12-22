@@ -60,10 +60,11 @@ cluster-destroy: ## Remove o cluster local e o banco de dados
 
 k8s-segredos: ## Gera os segredos do deploy local (senha do banco vem do Terraform)
 	@test -f $(OVERLAY)/segredos.env || { \
+		usuario=$$(terraform -chdir=$(INFRA_LOCAL) output -raw db_username) && \
+		senha=$$(terraform -chdir=$(INFRA_LOCAL) output -raw db_password) || \
+			{ echo "banco ainda não criado: rode make cluster" >&2; exit 1; }; \
 		printf 'DB_USER=%s\nDB_PASSWORD=%s\nJWT_SECRET=%s\nDEMO_PASSWORD=%s\nMAIL_USERNAME=\nMAIL_PASSWORD=\n' \
-			"$$(terraform -chdir=$(INFRA_LOCAL) output -raw db_username)" \
-			"$$(terraform -chdir=$(INFRA_LOCAL) output -raw db_password)" \
-			"$$(openssl rand -hex 32)" "$${DEMO_PASSWORD:-dev123}" > $(OVERLAY)/segredos.env; \
+			"$$usuario" "$$senha" "$$(openssl rand -hex 32)" "$${DEMO_PASSWORD:-dev123}" > $(OVERLAY)/segredos.env; \
 		echo "$(OVERLAY)/segredos.env criado"; }
 
 k8s-deploy: k8s-segredos ## Constrói a imagem, carrega no cluster local e aplica os manifestos
@@ -92,7 +93,7 @@ aws-apply: ## Cria VPC, EKS, RDS e ECR na AWS (leva ~15 min e consome crédito)
 	terraform -chdir=$(INFRA_AWS) init -input=false
 	terraform -chdir=$(INFRA_AWS) apply -auto-approve -input=false
 
-aws-deploy: ## Publica a imagem no ECR e aplica os manifestos no EKS
+aws-deploy: ## Publica a imagem no ECR e aplica os manifestos no EKS (exige DEMO_PASSWORD=...)
 	KUBECONFIG=$(HOME)/.kube/config bash scripts/deploy-aws.sh
 
 aws-status: ## Mostra nós, pods, services e HPA no EKS
@@ -100,5 +101,4 @@ aws-status: ## Mostra nós, pods, services e HPA no EKS
 	KUBECONFIG=$(HOME)/.kube/config kubectl -n oficina get deployments,pods,services,hpa
 
 aws-destroy: ## Remove a aplicação do EKS (libera o balanceador) e destrói a infra da AWS
-	-KUBECONFIG=$(HOME)/.kube/config kubectl delete namespace oficina --ignore-not-found --timeout=300s
-	terraform -chdir=$(INFRA_AWS) destroy -auto-approve -input=false
+	KUBECONFIG=$(HOME)/.kube/config bash scripts/destroy-aws.sh

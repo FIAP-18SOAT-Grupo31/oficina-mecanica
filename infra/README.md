@@ -54,7 +54,7 @@ kubectl -n oficina get hpa oficina-app --watch
 make carga-parar    # os pods voltam ao mínimo alguns minutos depois
 ```
 
-O HPA mantém de 2 a 5 pods no ambiente local (até 6 na nuvem) e escala quando a média passa de 70% de CPU ou 85% de memória.
+O HPA mantém de 2 a 5 pods no ambiente local (até 6 na nuvem) e escala quando a média de CPU passa de 70%. A memória ficou de fora porque a JVM não devolve o que alocou, e com ela o HPA não reduziria os pods depois da carga.
 
 ### Como remover
 
@@ -90,7 +90,7 @@ As credenciais do laboratório mudam a cada sessão. Copie-as de **AWS Details >
 ```bash
 make aws-plan      # confere o que será criado
 make aws-apply     # VPC, EKS, RDS e ECR
-make aws-deploy    # imagem no ECR, manifestos no EKS e endereço público
+make aws-deploy DEMO_PASSWORD=...   # imagem no ECR, manifestos no EKS e endereço público
 make aws-status    # nós, pods, services e HPA
 ```
 
@@ -102,8 +102,13 @@ A criação do cluster e do banco leva cerca de 15 minutos. O deploy completo (T
 make aws-destroy
 ```
 
-O alvo apaga antes o namespace da aplicação, para a AWS remover o balanceador criado pelo Service, e depois roda o `terraform destroy`.
+O alvo apaga antes o namespace da aplicação, para a AWS remover o balanceador criado pelo Service, e depois roda o `terraform destroy`. Se o namespace não sair, ele para sem destruir o resto.
+
+### Limitações conhecidas
+
+- O balanceador atende só em HTTP. A conta do Academy não tem domínio nem certificado para terminar TLS, então o endereço serve para demonstração e não deve receber senha real.
+- A aplicação enxerga o IP do nó, não o do cliente, porque o balanceador repassa TCP e o kube-proxy troca a origem. Com isso o limite de requisições do login e das rotas públicas vale para todos os clientes juntos. Preservar o IP pede um NLB com `externalTrafficPolicy: Local`, que ainda não foi testado no lab.
 
 ## Segredos
 
-A senha do banco é gerada pelo Terraform e lida com `terraform output -raw db_password`. O `JWT_SECRET` é gerado no deploy local; na pipeline da AWS vem dos segredos do repositório. A única senha que aparece nos arquivos é a `dev123` dos usuários de demonstração. Os arquivos `segredos.env` de cada overlay estão no `.gitignore` e têm um `segredos.env.example` ao lado.
+A senha do banco é gerada pelo Terraform e lida com `terraform output -raw db_password`. O `JWT_SECRET` é gerado a cada deploy, local ou pelo `make aws-deploy`; na pipeline da AWS vem dos segredos do repositório. O `make aws-deploy` recusa a senha `dev123`, porque o endereço fica público. A única senha que aparece nos arquivos é a `dev123` dos usuários de demonstração. Os arquivos `segredos.env` de cada overlay estão no `.gitignore` e têm um `segredos.env.example` ao lado.

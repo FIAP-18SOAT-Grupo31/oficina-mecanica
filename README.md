@@ -57,7 +57,7 @@ flowchart TB
         subgraph ns["namespace oficina"]
             svc["Service oficina-app<br/>NodePort no kind, LoadBalancer no EKS"]
             pods["Deployment oficina-app<br/>2 a 6 pods (5 no kind)"]
-            hpa["HPA<br/>CPU 70%, memória 85%"]
+            hpa["HPA<br/>CPU 70%"]
             cfg["ConfigMap e Secret"]
         end
         metrics["metrics-server"]

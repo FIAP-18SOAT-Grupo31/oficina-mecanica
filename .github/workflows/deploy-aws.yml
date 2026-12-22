@@ -52,10 +52,7 @@ jobs:
           terraform init -input=false
       - name: Remover a infraestrutura
         if: inputs.acao == 'destroy'
-        working-directory: infra/aws
-        run: |
-          aws eks update-kubeconfig --name "$(terraform output -raw cluster_name)" && kubectl delete namespace oficina --ignore-not-found --timeout=300s || true
-          terraform destroy -auto-approve -input=false
+        run: bash scripts/destroy-aws.sh
       - name: Provisionar rede, cluster, banco de dados e registro
         if: inputs.acao == 'apply'
         working-directory: infra/aws

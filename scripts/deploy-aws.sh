@@ -5,15 +5,22 @@ set -euo pipefail
 RAIZ="$(cd "$(dirname "$0")/.." && pwd)"
 saida() { terraform -chdir="$RAIZ/infra/aws" output -raw "$1"; }
 
+# o endereço fica público: a senha padrão do perfil dev não serve aqui
+if [ -z "${DEMO_PASSWORD:-}" ] || [ "$DEMO_PASSWORD" = "dev123" ]; then
+  echo "defina a senha dos usuários de demonstração: make aws-deploy DEMO_PASSWORD=..." >&2
+  exit 1
+fi
+
 repositorio=$(saida ecr_repository_url)
+regiao=$(echo "$repositorio" | cut -d. -f4)
 tag=$(date +%Y%m%d-%H%M%S)
 jdbc=$(saida jdbc_url)
 
-aws ecr get-login-password | docker login --username AWS --password-stdin "${repositorio%%/*}"
+aws ecr get-login-password --region "$regiao" | docker login --username AWS --password-stdin "${repositorio%%/*}"
 docker build -t "$repositorio:$tag" "$RAIZ"
 docker push "$repositorio:$tag"
 
-aws eks update-kubeconfig --name "$(saida cluster_name)"
+aws eks update-kubeconfig --name "$(saida cluster_name)" --region "$regiao"
 
 # copia para não sujar o kustomization.yaml do repo
 trabalho=$(mktemp -d)
@@ -24,8 +31,8 @@ cd "$trabalho/k8s/overlays/aws"
 {
   echo "DB_USER=$(saida db_username)"
   echo "DB_PASSWORD=$(saida db_password)"
-  echo "JWT_SECRET=${JWT_SECRET:-$(openssl rand -hex 32)}"
-  echo "DEMO_PASSWORD=${DEMO_PASSWORD:-dev123}"
+  echo "JWT_SECRET=$(openssl rand -hex 32)"
+  echo "DEMO_PASSWORD=$DEMO_PASSWORD"
   echo "MAIL_USERNAME="
   echo "MAIL_PASSWORD="
 } > segredos.env
