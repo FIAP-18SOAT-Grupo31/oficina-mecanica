@@ -1,0 +1,42 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: oficina
+
+resources:
+  - ../../base
+
+# imagem e config.env são preenchidos no deploy
+images:
+  - name: oficina-mecanica
+    newName: oficina-mecanica
+    newTag: latest
+
+configMapGenerator:
+  - name: oficina-config
+    behavior: merge
+    envs:
+      - config.env
+
+secretGenerator:
+  - name: oficina-secret
+    behavior: replace
+    envs:
+      - segredos.env
+
+patches:
+  # NLB com política Local entrega o IP do cliente à aplicação, que o limite de requisições usa
+  - target:
+      kind: Service
+      name: oficina-app
+    patch: |-
+      - op: replace
+        path: /spec/type
+        value: LoadBalancer
+      - op: add
+        path: /spec/externalTrafficPolicy
+        value: Local
+      - op: add
+        path: /metadata/annotations
+        value:
+          service.beta.kubernetes.io/aws-load-balancer-type: nlb

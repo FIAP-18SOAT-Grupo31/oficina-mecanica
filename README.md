@@ -1,6 +1,6 @@
 # Oficina Mecânica
 
-Back-end do Tech Challenge da fase 1 da pós SOAT (FIAP), grupo 31.
+Back-end do Tech Challenge da pós SOAT (FIAP), grupo 31. Começou na fase 1 e ganhou Kubernetes, Terraform e deploy na pipeline na fase 2.
 
 ## Objetivo
 
@@ -8,10 +8,10 @@ A oficina controla atendimentos, diagnósticos, orçamentos e estoque em planilh
 
 ## Descrição da solução
 
-- **Ordem de serviço (OS):** aberta para um cliente e um veículo cadastrados, identificados pelo id ou pelo CPF/CNPJ do cliente e pela placa do veículo. O status muda conforme as ações no sistema: Recebida, Em diagnóstico, Aguardando aprovação, Aprovada, Em execução, Finalizada e Entregue. Também pode terminar como Recusada ou Cancelada. O atendente marca o início do diagnóstico, e o orçamento só pode ser gerado depois disso. Cada mudança de status fica no histórico da OS.
+- **Ordem de serviço (OS):** aberta para um cliente e um veículo cadastrados, identificados pelo id ou pelo CPF/CNPJ do cliente e pela placa do veículo. O status muda conforme as ações no sistema: Recebida, Em diagnóstico, Aguardando aprovação, Aprovada, Em execução, Finalizada e Entregue. Também pode terminar como Recusada ou Cancelada. Na abertura, o atendente pode informar já os serviços do catálogo e as peças do estoque que o cliente pediu (opcional, comum em manutenção preventiva). Eles só são validados e guardados na OS, sem reservar estoque. O atendente marca o início do diagnóstico, e o orçamento só pode ser gerado depois disso; se o orçamento for gerado sem itens, ele usa os que foram pedidos na abertura e só então reserva as peças. Cada mudança de status fica no histórico da OS.
 - **Orçamento:** montado com serviços do catálogo e peças do estoque. O total é calculado automaticamente e as peças ficam reservadas até a decisão. O cliente aprova tudo, aprova só parte dos itens ou rejeita. A aprovação dá baixa no estoque, e a rejeição devolve as peças reservadas.
 - **Acompanhamento pelo cliente:** ao abrir a OS, o cliente recebe por e-mail um código de acesso. Com o CPF/CNPJ e esse código, ele consulta a OS e decide o orçamento nas rotas públicas `/api/publico/**`, sem login. O e-mail sai por SMTP. No ambiente local o Mailpit recebe as mensagens, que podem ser vistas em `http://localhost:8025`.
-- **Gestão administrativa:** CRUD de clientes, veículos e serviços do catálogo; CRUD de peças/insumos com entrada e saída de estoque; listagem e detalhe de OS; tempo médio de execução das OS (`GET /api/ordens-servico/metricas/tempo-execucao`), calculado a partir do histórico de status.
+- **Gestão administrativa:** CRUD de clientes, veículos e serviços do catálogo; CRUD de peças/insumos com entrada e saída de estoque; listagem priorizada (em execução primeiro, mais antigas primeiro, sem OS finalizadas, entregues, recusadas ou canceladas por padrão) e detalhe de OS; tempo médio de execução das OS (`GET /api/ordens-servico/metricas/tempo-execucao`), calculado a partir do histórico de status.
 - **Segurança:** as APIs administrativas exigem JWT. Os papéis são `ADMIN` e `ATENDENTE`. CPF/CNPJ é validado pelos dígitos verificadores e a placa no padrão antigo ou Mercosul.
 
 ## Arquitetura
@@ -36,7 +36,7 @@ O `ordemservico` fala com `cliente` e `veiculo` por portas próprias, como `Veri
 
 Estoque e catálogo são lidos direto pelos repositórios (`ProdutoEstoqueRepository`, `ServicoRepository`). Assim a reserva das peças fica na mesma transação do orçamento.
 
-Os avisos ao cliente saem de eventos de domínio, como `OrdemServicoCriada` e `OrcamentoGerado`, tratados depois do commit.
+Os avisos ao cliente saem de eventos de domínio, como `OrdemServicoCriada` e `OrcamentoGerado`, tratados depois do commit. Há aviso a cada mudança relevante de status: recebida, diagnóstico iniciado, orçamento gerado, aprovado ou recusado, execução iniciada, finalizada (pronto para retirada), entregue e cancelada.
 
 Os testes ArchUnit conferem o padrão de erros da API.
 
@@ -45,6 +45,65 @@ Os testes ArchUnit conferem o padrão de erros da API.
 - Requisitos: [`docs/arquitetura/requisitos.md`](docs/arquitetura/requisitos.md)
 - DDD: [`docs/ddd`](docs/ddd)
 
+### Infraestrutura
+
+Os manifestos são os mesmos no ambiente local e na AWS. Só mudam o cluster e o banco.
+
+```mermaid
+flowchart TB
+    usuario["Atendente e cliente"]
+
+    subgraph cluster["Cluster Kubernetes (kind local ou EKS)"]
+        subgraph ns["namespace oficina"]
+            svc["Service oficina-app<br/>NodePort no kind, LoadBalancer no EKS"]
+            pods["Deployment oficina-app<br/>2 a 6 pods (5 no kind)"]
+            hpa["HPA<br/>CPU 70%"]
+            cfg["ConfigMap e Secret"]
+        end
+        metrics["metrics-server"]
+    end
+
+    banco[("PostgreSQL 16<br/>StatefulSet no kind, RDS na AWS")]
+    registro["Registro de imagens<br/>carga direta no kind, ECR na AWS"]
+    smtp["Servidor de e-mail<br/>Mailpit no ambiente local"]
+
+    usuario -- "HTTP" --> svc
+    svc --> pods
+    cfg -. "variáveis de ambiente" .-> pods
+    metrics -- "uso de CPU e memória" --> hpa
+    hpa -- "ajusta as réplicas" --> pods
+    pods -- "JDBC" --> banco
+    pods -. "SMTP" .-> smtp
+    registro -. "imagem" .-> pods
+```
+
+| Recurso | Ambiente local (`infra/local`) | AWS (`infra/aws`) |
+|---|---|---|
+| Cluster | kind, 1 control plane e 1 worker | EKS com nós `t3.medium` (2, de 1 a 3) |
+| Banco de dados | PostgreSQL em StatefulSet com volume | RDS PostgreSQL, acessível só de dentro da VPC |
+| Imagem | carregada no kind | ECR |
+| Entrada | NodePort em `localhost` | balanceador da AWS |
+| Métricas para o HPA | metrics-server (Helm) | metrics-server (addon do EKS) |
+
+Os recursos de cada ambiente e os comandos estão em [`infra/README.md`](infra/README.md).
+
+### Fluxo de deploy
+
+```mermaid
+flowchart LR
+    pr["Pull request ou push<br/>na dev e na main"] --> testes["Build, testes<br/>e cobertura"]
+    pr --> seguranca["Trivy, segredos<br/>e Dockerfile"]
+    testes --> imagem["Build da<br/>imagem Docker"]
+    imagem --> terraform["Terraform:<br/>cluster kind e banco"]
+    terraform --> manifestos["kubectl apply -k<br/>k8s/overlays/local"]
+    manifestos --> smoke["Rollout e<br/>smoke test"]
+    imagem -. "somente em push" .-> ghcr["Publica a imagem<br/>no GHCR"]
+```
+
+A pipeline [`ci.yml`](.github/workflows/ci.yml) sobe um cluster kind no runner a cada execução e faz o deploy nele, sem precisar de conta na AWS. O Spotless e o CodeQL rodam em paralelo e não aparecem no desenho.
+
+O deploy na AWS é manual ([`deploy-aws.yml`](.github/workflows/deploy-aws.yml)) e usa o overlay `aws`. As credenciais do AWS Academy mudam a cada sessão.
+
 ## Tecnologias
 
 - Java 21 e Spring Boot 4.1 (Web MVC, Data JPA, Validation, Security com OAuth2 Resource Server/JWT, Actuator)
@@ -52,7 +111,9 @@ Os testes ArchUnit conferem o padrão de erros da API.
 - springdoc-openapi (Swagger UI)
 - JUnit 5, Mockito, AssertJ, H2 (testes), Testcontainers, ArchUnit e JaCoCo
 - Docker e Docker Compose
-- GitHub Actions: build, testes e cobertura, Spotless, Trivy e CodeQL
+- Kubernetes (kind e EKS) com kustomize
+- Terraform
+- GitHub Actions: build, testes e cobertura, Spotless, Trivy, CodeQL e deploy no cluster
 
 ## Pré-requisitos
 
@@ -100,6 +161,20 @@ Também há atalhos no `Makefile`: `make up`, `make down`, `make logs` e `make r
 - o login recusa senha errada (401) e corpo incompleto (400);
 - `admin` e `atendente` conseguem logar;
 - o Actuator devolve 403 para `ATENDENTE`, 200 para `ADMIN` e 401 para token inválido.
+
+## Kubernetes e Terraform
+
+A aplicação também roda em Kubernetes, com o cluster e o banco de dados provisionados pelo Terraform:
+
+```bash
+make cluster        # cluster local (kind) e PostgreSQL pelo Terraform
+make k8s-deploy     # imagem, manifestos e HPA
+make k8s-status
+```
+
+- Manifestos (Deployment, Service, ConfigMap, Secret e HPA): [`k8s/`](k8s)
+- Terraform do ambiente local e da AWS, com os recursos criados e como aplicar: [`infra/`](infra/README.md)
+- Pipeline de CI/CD: [`.github/workflows/ci.yml`](.github/workflows/ci.yml) (testes, imagem, cluster, banco e manifestos) e [`.github/workflows/deploy-aws.yml`](.github/workflows/deploy-aws.yml) (deploy manual na AWS)
 
 ## Como executar os testes
 
@@ -176,6 +251,14 @@ curl -X POST http://localhost:8080/api/publico/ordens-servico/0192f0a0-0000-7000
   -d '{"cpf":"52998224725","codigoAcesso":"DEMO12"}'
 ```
 
+Para só saber em que pé está a OS (também com CPF e código de acesso; resposta enxuta com `id`, `status` e `descricao`):
+
+```bash
+curl -X POST http://localhost:8080/api/publico/ordens-servico/0192f0a0-0000-7000-8000-0000000000a1/status \
+  -H 'Content-Type: application/json' \
+  -d '{"cpf":"52998224725","codigoAcesso":"DEMO12"}'
+```
+
 Rotas abertas sem token (`SegurancaConfig`):
 
 - `/api/auth/**` (login) e `/api/publico/**` (área do cliente);
@@ -184,7 +267,7 @@ Rotas abertas sem token (`SegurancaConfig`):
 - Swagger: `/swagger-ui.html`, `/swagger-ui/**` e `/v3/api-docs/**`;
 - `/actuator/health/**` e `/actuator/prometheus` (este só se estiver em `ACTUATOR_EXPOSICAO`).
 
-O resto do Actuator exige `ADMIN`. Login e rotas públicas têm limite de 30 requisições por minuto por IP (`LIMITE_REQUISICOES_POR_MINUTO`).
+O resto do Actuator exige `ADMIN`. Login e rotas públicas têm limite de 30 requisições por minuto por IP (`LIMITE_REQUISICOES_POR_MINUTO`). O contador fica no banco, então vale para todas as réplicas juntas. Atrás de balanceador ou proxy, use `FORWARD_HEADERS_STRATEGY=native` para o IP ser o do cliente.
 
 ## Estrutura de diretórios
 

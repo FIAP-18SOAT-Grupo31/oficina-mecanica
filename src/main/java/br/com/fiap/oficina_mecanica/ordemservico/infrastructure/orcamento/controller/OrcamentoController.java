@@ -62,7 +62,7 @@ public class OrcamentoController {
 
     @PatchMapping("/{id}/aprovar")
     @PreAuthorize("hasAnyRole('ADMIN', 'ATENDENTE')")
-    @Operation(summary = "Aprova o orçamento, total ou parcialmente informando os itens aprovados")
+    @Operation(summary = "Aprova o orçamento; informe em servicosRecusados e pecasRecusadas os itens recusados (ausente ou vazio aprova tudo)")
     public ResponseEntity<OrcamentoOutput> aprovarOrcamento(
             @PathVariable UUID id,
             @RequestBody(required = false) AprovacaoInput input) {

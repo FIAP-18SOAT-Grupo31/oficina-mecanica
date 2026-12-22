@@ -26,16 +26,19 @@ class ProdutoEstoqueMapperTest {
         assertThat(entity.getQuantidadeDisponivel()).isEqualTo(15);
         assertThat(entity.getQuantidadeReservada()).isEqualTo(5);
         assertThat(entity.getValorUnitario()).isEqualTo(new BigDecimal("45.00"));
+        assertThat(entity.getVersao()).isNull();
     }
 
     @Test
     void converteEntityParaDominio() {
         ProdutoEstoqueEntity entity = new ProdutoEstoqueEntity(
-                UUID.randomUUID(), "Pastilha de Freio", 8, 2, new BigDecimal("120.00")
+                UUID.randomUUID(), "Pastilha de Freio", 8, 2, new BigDecimal("120.00"), 3L
         );
 
         ProdutoEstoque dominio = mapper.toDomain(entity);
 
+        assertThat(dominio.getVersao()).isEqualTo(3L);
+        assertThat(mapper.toEntity(dominio).getVersao()).isEqualTo(3L);
         assertThat(dominio.getId()).isEqualTo(entity.getId());
         assertThat(dominio.getNomePeca()).isEqualTo("Pastilha de Freio");
         assertThat(dominio.getQuantidadeDisponivel()).isEqualTo(8);

@@ -11,7 +11,6 @@ import br.com.fiap.oficina_mecanica.ordemservico.domain.ordemservico.TempoExecuc
 import br.com.fiap.oficina_mecanica.ordemservico.infrastructure.ordemservico.entity.OrdemServicoEntity;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Repository;
 
@@ -22,6 +21,10 @@ import java.util.UUID;
 
 @Repository
 public class OrdemServicoRepositoryAdapter implements OrdemServicoRepository {
+
+    private static final List<StatusOrdemServico> STATUS_ATIVOS = List.of(
+            StatusOrdemServico.EM_EXECUCAO, StatusOrdemServico.APROVADA, StatusOrdemServico.AGUARDANDO_APROVACAO,
+            StatusOrdemServico.EM_DIAGNOSTICO, StatusOrdemServico.RECEBIDA);
 
     private final OrdemServicoJpaRepository jpaRepository;
     private final HistoricoStatusJpaRepository historicoRepository;
@@ -48,18 +51,20 @@ public class OrdemServicoRepositoryAdapter implements OrdemServicoRepository {
     @Override
     public Optional<OrdemServico> buscarPorId(UUID id) {
         return jpaRepository.findById(id)
-                .map(entity -> mapper.toDomain(entity, orcamentosDa(entity.getId())));
+                .map(entity -> mapper.toDomainComItens(entity, orcamentosDa(entity.getId())));
     }
 
     @Override
     public Pagina<OrdemServico> listar(StatusOrdemServico status, Paginacao paginacao) {
-        // Desempate por id mantém a ordem estável entre páginas.
-        Sort ordenacao = Sort.by(Sort.Direction.DESC, "dataAbertura").and(Sort.by("id"));
-        Pageable pageable = PageRequest.of(paginacao.pagina(), paginacao.tamanho(), ordenacao);
-
-        Page<OrdemServicoEntity> pagina = status == null
-                ? jpaRepository.findAll(pageable)
-                : jpaRepository.findByStatus(status, pageable);
+        Page<OrdemServicoEntity> pagina;
+        if (status == null) {
+            // Sem filtro: fila priorizada, sem status finais; a ordenação está na própria query.
+            pagina = jpaRepository.findPriorizadas(STATUS_ATIVOS, PageRequest.of(paginacao.pagina(), paginacao.tamanho()));
+        } else {
+            // Desempate por id mantém a ordem estável entre páginas.
+            Sort ordenacao = Sort.by(Sort.Direction.ASC, "dataAbertura").and(Sort.by("id"));
+            pagina = jpaRepository.findByStatus(status, PageRequest.of(paginacao.pagina(), paginacao.tamanho(), ordenacao));
+        }
 
         // Listagem é um resumo: orçamentos não são carregados para evitar N+1 consultas.
         List<OrdemServico> ordens = pagina.getContent().stream()

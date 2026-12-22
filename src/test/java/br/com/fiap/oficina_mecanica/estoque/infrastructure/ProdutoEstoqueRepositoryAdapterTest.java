@@ -37,8 +37,8 @@ class ProdutoEstoqueRepositoryAdapterTest {
     @DisplayName("Deve converter domínio para entity, salvar no JPA e retornar domínio salvo")
     void deveSalvarProduto() {
         ProdutoEstoque dominioInput = new ProdutoEstoque(UUID.randomUUID(), "PNEU", 4, new BigDecimal("350.00"));
-        ProdutoEstoqueEntity entityToSave = new ProdutoEstoqueEntity(dominioInput.getId(), "PNEU", 4, 0, new BigDecimal("350.00"));
-        ProdutoEstoqueEntity entitySaved = new ProdutoEstoqueEntity(dominioInput.getId(), "PNEU", 4, 0, new BigDecimal("350.00"));
+        ProdutoEstoqueEntity entityToSave = new ProdutoEstoqueEntity(dominioInput.getId(), "PNEU", 4, 0, new BigDecimal("350.00"), 0L);
+        ProdutoEstoqueEntity entitySaved = new ProdutoEstoqueEntity(dominioInput.getId(), "PNEU", 4, 0, new BigDecimal("350.00"), 0L);
         ProdutoEstoque dominioOutput = new ProdutoEstoque(dominioInput.getId(), "PNEU", 4, new BigDecimal("350.00"));
 
         when(mapper.toEntity(dominioInput)).thenReturn(entityToSave);
@@ -60,7 +60,7 @@ class ProdutoEstoqueRepositoryAdapterTest {
     @DisplayName("Deve buscar produto por ID quando o registro existir")
     void deveBuscarProdutoPorIdQuandoExistir() {
         UUID id = UUID.randomUUID();
-        ProdutoEstoqueEntity entity = new ProdutoEstoqueEntity(id, "PNEU", 4, 0, new BigDecimal("350.00"));
+        ProdutoEstoqueEntity entity = new ProdutoEstoqueEntity(id, "PNEU", 4, 0, new BigDecimal("350.00"), 0L);
         ProdutoEstoque dominio = new ProdutoEstoque(id, "PNEU", 4, new BigDecimal("350.00"));
 
         when(jpaRepository.findById(id)).thenReturn(Optional.of(entity));
@@ -94,7 +94,7 @@ class ProdutoEstoqueRepositoryAdapterTest {
     void deveBuscarProdutoPorNomePecaQuandoExistir() {
         String nomePeca = "FILTRO DE ÓLEO";
         UUID id = UUID.randomUUID();
-        ProdutoEstoqueEntity entity = new ProdutoEstoqueEntity(id, nomePeca, 10, 0, new BigDecimal("45.00"));
+        ProdutoEstoqueEntity entity = new ProdutoEstoqueEntity(id, nomePeca, 10, 0, new BigDecimal("45.00"), 0L);
         ProdutoEstoque dominio = new ProdutoEstoque(id, nomePeca, 10, new BigDecimal("45.00"));
 
         when(jpaRepository.findByNomePeca(nomePeca)).thenReturn(Optional.of(entity));

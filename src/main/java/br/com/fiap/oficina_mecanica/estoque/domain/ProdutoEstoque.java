@@ -21,6 +21,7 @@ public class ProdutoEstoque {
     private int quantidadeDisponivel;
     private int quantidadeReservada;
     private BigDecimal valorUnitario;
+    private Long versao;
 
     public ProdutoEstoque(UUID id, String nomePeca, int quantidadeInicial, BigDecimal valorUnitario) {
         if (quantidadeInicial < 0) throw new RegraNegocioException("Quantidade inicial não pode ser negativa.");
@@ -44,12 +45,14 @@ public class ProdutoEstoque {
     }
 
     public void confirmarBaixa(int quantidade) {
+        if (quantidade <= 0) throw new RegraNegocioException("Quantidade de baixa deve ser maior que zero.");
         if (this.quantidadeReservada < quantidade) throw new RegraNegocioException("Quantidade reservada insuficiente para confirmar baixa.");
 
         this.quantidadeReservada -= quantidade;
     }
 
     public void cancelarReserva(int quantidade) {
+        if (quantidade <= 0) throw new RegraNegocioException("Quantidade de devolução da reserva deve ser maior que zero.");
         if (this.quantidadeReservada < quantidade) throw new RegraNegocioException("Quantidade reservada insuficiente para cancelamento.");
 
         this.quantidadeReservada -= quantidade;

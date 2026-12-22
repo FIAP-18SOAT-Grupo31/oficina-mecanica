@@ -33,11 +33,21 @@ public class OrdemServico {
     private LocalDateTime dataAbertura;
     private LocalDateTime dataConclusao;
     private String codigoAcesso;
+    // Itens pedidos na abertura; só viram orçamento (e reserva de estoque) depois do diagnóstico.
+    @Builder.Default
+    private List<UUID> servicosSolicitados = new ArrayList<>();
+    @Builder.Default
+    private List<ItemPecaSolicitada> pecasSolicitadas = new ArrayList<>();
     // Só as transições ainda não gravadas; o histórico completo é lido sob demanda, não junto da OS.
     @Builder.Default
     private List<TransicaoStatus> novasTransicoes = new ArrayList<>();
 
     public OrdemServico(UUID id, UUID clienteId, UUID veiculoId, String relatoProblema) {
+        this(id, clienteId, veiculoId, relatoProblema, List.of(), List.of());
+    }
+
+    public OrdemServico(UUID id, UUID clienteId, UUID veiculoId, String relatoProblema,
+                        List<UUID> servicosSolicitados, List<ItemPecaSolicitada> pecasSolicitadas) {
         if (id == null) {
             throw new IllegalArgumentException("O ID da ordem de serviço não pode ser nulo.");
         }
@@ -54,6 +64,8 @@ public class OrdemServico {
         
         validarRelatoProblema(relatoProblema);
         this.relatoProblema = relatoProblema;
+        this.servicosSolicitados = new ArrayList<>(servicosSolicitados);
+        this.pecasSolicitadas = new ArrayList<>(pecasSolicitadas);
     }
 
     public void iniciarDiagnostico() {
@@ -113,6 +125,14 @@ public class OrdemServico {
             throw new RegraNegocioException("Apenas uma OS finalizada pode ser entregue.");
         }
         registrarTransicao(StatusOrdemServico.ENTREGUE, Horario.agora());
+    }
+
+    public List<UUID> getServicosSolicitados() {
+        return Collections.unmodifiableList(servicosSolicitados);
+    }
+
+    public List<ItemPecaSolicitada> getPecasSolicitadas() {
+        return Collections.unmodifiableList(pecasSolicitadas);
     }
 
     public List<TransicaoStatus> getNovasTransicoes() {

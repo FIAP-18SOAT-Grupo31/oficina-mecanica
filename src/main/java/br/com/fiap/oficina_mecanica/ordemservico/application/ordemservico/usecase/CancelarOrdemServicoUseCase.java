@@ -2,8 +2,7 @@ package br.com.fiap.oficina_mecanica.ordemservico.application.ordemservico.useca
 
 import br.com.fiap.oficina_mecanica.compartilhado.application.PublicadorEventos;
 import br.com.fiap.oficina_mecanica.compartilhado.domain.exception.RecursoNaoEncontradoException;
-import br.com.fiap.oficina_mecanica.estoque.domain.ProdutoEstoque;
-import br.com.fiap.oficina_mecanica.estoque.domain.ProdutoEstoqueRepository;
+import br.com.fiap.oficina_mecanica.ordemservico.application.orcamento.usecase.ReservaDePecas;
 import br.com.fiap.oficina_mecanica.ordemservico.domain.evento.OrdemServicoCancelada;
 import br.com.fiap.oficina_mecanica.ordemservico.domain.orcamento.Orcamento;
 import br.com.fiap.oficina_mecanica.ordemservico.domain.orcamento.OrcamentoRepository;
@@ -20,15 +19,15 @@ public class CancelarOrdemServicoUseCase {
 
     private final OrdemServicoRepository repository;
     private final OrcamentoRepository orcamentoRepository;
-    private final ProdutoEstoqueRepository estoqueRepository;
+    private final ReservaDePecas reservaDePecas;
     private final PublicadorEventos publicador;
 
     public CancelarOrdemServicoUseCase(OrdemServicoRepository repository, OrcamentoRepository orcamentoRepository,
-                                       ProdutoEstoqueRepository estoqueRepository,
+                                       ReservaDePecas reservaDePecas,
                                        PublicadorEventos publicador) {
         this.repository = repository;
         this.orcamentoRepository = orcamentoRepository;
-        this.estoqueRepository = estoqueRepository;
+        this.reservaDePecas = reservaDePecas;
         this.publicador = publicador;
     }
 
@@ -50,13 +49,6 @@ public class CancelarOrdemServicoUseCase {
     private void rejeitarLiberandoReservas(Orcamento orcamento) {
         orcamento.rejeitar();
         orcamentoRepository.salvar(orcamento);
-
-        orcamento.getPecas().forEach(item -> {
-            ProdutoEstoque produto = estoqueRepository.buscarPorId(item.produtoEstoqueId())
-                    .orElseThrow(() -> new RecursoNaoEncontradoException(
-                            "Peça não encontrada no estoque: " + item.produtoEstoqueId()));
-            produto.cancelarReserva(item.quantidade());
-            estoqueRepository.salvar(produto);
-        });
+        reservaDePecas.devolver(orcamento.getPecas());
     }
 }

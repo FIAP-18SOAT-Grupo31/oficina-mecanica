@@ -10,6 +10,7 @@ import java.util.UUID;
 public record OrdemServicoClienteOutput(
         UUID id,
         StatusOrdemServico status,
+        String statusDescricao,
         String relatoProblema,
         LocalDateTime dataAbertura,
         LocalDateTime dataConclusao,
@@ -22,6 +23,7 @@ public record OrdemServicoClienteOutput(
         return new OrdemServicoClienteOutput(
                 ordemServico.getId(),
                 ordemServico.getStatus(),
+                ordemServico.getStatus().getDescricao(),
                 ordemServico.getRelatoProblema(),
                 ordemServico.getDataAbertura(),
                 ordemServico.getDataConclusao(),

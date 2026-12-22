@@ -162,8 +162,14 @@ class OrdemServicoIntegrationTest {
                 .andExpect(jsonPath("$.status").value("APROVADO"));
 
         mvc.perform(patch("/api/orcamentos/" + orcamentoId + "/aprovar").with(jwtAtendente()))
-                .andExpect(status().is(422))
-                .andExpect(jsonPath("$.erro").value("Violação de Regra de Negócio"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("APROVADO"));
+
+        mvc.perform(patch("/api/orcamentos/" + orcamentoId + "/aprovar").with(jwtAtendente())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"servicosRecusados\":[\"" + servicoId + "\"]}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.erro").value("Conflito de Dados"));
     }
 
     @Test
@@ -299,7 +305,7 @@ class OrdemServicoIntegrationTest {
         String ordemServicoId = criarOrdemServico();
         String ordem = "$.conteudo[?(@.id=='" + ordemServicoId + "')]";
 
-        mvc.perform(get("/api/ordens-servico").with(jwtAtendente()))
+        mvc.perform(get("/api/ordens-servico").param("tamanho", "100").with(jwtAtendente()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath(ordem + ".status").value("RECEBIDA"))
                 .andExpect(jsonPath(ordem + ".cliente.id").value(clienteId.toString()))
@@ -310,14 +316,14 @@ class OrdemServicoIntegrationTest {
                 .andExpect(jsonPath(ordem + ".veiculo.modelo").value("Argo"))
                 .andExpect(jsonPath(ordem + ".codigoAcesso").isEmpty())
                 .andExpect(jsonPath("$.pagina").value(0))
-                .andExpect(jsonPath("$.tamanho").value(20));
+                .andExpect(jsonPath("$.tamanho").value(100));
     }
 
     @Test
     void adminListaOrdensDeServico() throws Exception {
         String ordemServicoId = criarOrdemServico();
 
-        mvc.perform(get("/api/ordens-servico").with(jwtAdmin()))
+        mvc.perform(get("/api/ordens-servico").param("tamanho", "100").with(jwtAdmin()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.conteudo[?(@.id=='" + ordemServicoId + "')]").isNotEmpty());
     }
@@ -337,17 +343,100 @@ class OrdemServicoIntegrationTest {
     }
 
     @Test
-    void listaPaginadaDevolveMaisRecentesPrimeiroEMetadados() throws Exception {
-        criarOrdemServico();
-        String maisRecente = criarOrdemServico();
+    void aberturaComItensSolicitadosPersisteValidaEViraPadraoDoOrcamento() throws Exception {
+        UUID pecaId = UUID.randomUUID();
+        jdbc.update("INSERT INTO produtos_estoque (id, nome_peca, quantidade_disponivel, quantidade_reservada, valor_unitario) "
+                + "VALUES (?, ?, ?, ?, ?)", pecaId, "Filtro " + pecaId, 10, 0, 40);
+        String corpo = "{\"clienteId\":\"" + clienteId + "\",\"veiculoId\":\"" + veiculoId
+                + "\",\"relatoProblema\":\"Revisão preventiva completa\",\"servicos\":[{\"catalogoServicoId\":\"" + servicoId
+                + "\"}],\"pecas\":[{\"produtoEstoqueId\":\"" + pecaId + "\",\"quantidade\":2}]}";
 
-        mvc.perform(get("/api/ordens-servico").param("pagina", "0").param("tamanho", "1").with(jwtAtendente()))
+        String criada = mvc.perform(post("/api/ordens-servico").with(jwtAtendente())
+                        .contentType(MediaType.APPLICATION_JSON).content(corpo))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String ordemServicoId = JsonPath.read(criada, "$.ordemServicoId");
+
+        mvc.perform(get("/api/ordens-servico/" + ordemServicoId).with(jwtAtendente()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.conteudo.length()").value(1))
-                .andExpect(jsonPath("$.conteudo[0].id").value(maisRecente))
-                .andExpect(jsonPath("$.tamanho").value(1))
-                .andExpect(jsonPath("$.totalElementos").value(org.hamcrest.Matchers.greaterThanOrEqualTo(2)))
-                .andExpect(jsonPath("$.totalPaginas").value(org.hamcrest.Matchers.greaterThanOrEqualTo(2)));
+                .andExpect(jsonPath("$.servicosSolicitadosNaAbertura[0]").value(servicoId.toString()))
+                .andExpect(jsonPath("$.pecasSolicitadasNaAbertura[0].produtoEstoqueId").value(pecaId.toString()))
+                .andExpect(jsonPath("$.pecasSolicitadasNaAbertura[0].quantidade").value(2));
+        assertThat(jdbc.queryForObject("SELECT quantidade_reservada FROM produtos_estoque WHERE id = ?", Integer.class, pecaId))
+                .isZero();
+
+        acao(ordemServicoId, "iniciar-diagnostico", jwtAtendente(), 204);
+        mvc.perform(post("/api/orcamentos").with(jwtAtendente()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"ordemServicoId\":\"" + ordemServicoId + "\",\"dataValidade\":\"2099-12-31T23:59:59\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.servicos.length()").value(1))
+                .andExpect(jsonPath("$.servicos[0].origem").value("SOLICITADO"))
+                .andExpect(jsonPath("$.pecas[0].origem").value("SOLICITADO"))
+                .andExpect(jsonPath("$.pecas[0].quantidade").value(2))
+                .andExpect(jsonPath("$.valorTotal").value(280.00));
+        assertThat(jdbc.queryForObject("SELECT quantidade_reservada FROM produtos_estoque WHERE id = ?", Integer.class, pecaId))
+                .isEqualTo(2);
+
+        mvc.perform(get("/api/ordens-servico/" + ordemServicoId).with(jwtAtendente()))
+                .andExpect(jsonPath("$.servicosSolicitadosNaAbertura.length()").value(1));
+    }
+
+    @Test
+    void aberturaComServicoOuPecaInexistenteVolta404() throws Exception {
+        String base = "{\"clienteId\":\"" + clienteId + "\",\"veiculoId\":\"" + veiculoId
+                + "\",\"relatoProblema\":\"Revisão preventiva completa\",";
+        mvc.perform(post("/api/ordens-servico").with(jwtAtendente()).contentType(MediaType.APPLICATION_JSON)
+                        .content(base + "\"servicos\":[{\"catalogoServicoId\":\"" + UUID.randomUUID() + "\"}]}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/ordens-servico").with(jwtAtendente()).contentType(MediaType.APPLICATION_JSON)
+                        .content(base + "\"pecas\":[{\"produtoEstoqueId\":\"" + UUID.randomUUID() + "\",\"quantidade\":1}]}"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void listaPriorizaStatusMaisAntigasPrimeiroEEscondeFinais() throws Exception {
+        String recebidaAntiga = criarOrdemServico();
+        String recebidaNova = criarOrdemServico();
+        String emDiagnostico = criarOrdemServico();
+        acao(emDiagnostico, "iniciar-diagnostico", jwtAtendente(), 204);
+        String cancelada = criarOrdemServico();
+        mvc.perform(patch("/api/ordens-servico/" + cancelada + "/cancelar").with(jwtAtendente()))
+                .andExpect(status().isNoContent());
+
+        String json = mvc.perform(get("/api/ordens-servico").param("tamanho", "100").with(jwtAtendente()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElementos").value(org.hamcrest.Matchers.greaterThanOrEqualTo(3)))
+                .andReturn().getResponse().getContentAsString();
+
+        org.assertj.core.api.Assertions.assertThat(json).doesNotContain(cancelada);
+        org.assertj.core.api.Assertions.assertThat(json.indexOf(emDiagnostico)).isLessThan(json.indexOf(recebidaAntiga));
+        org.assertj.core.api.Assertions.assertThat(json.indexOf(recebidaAntiga)).isLessThan(json.indexOf(recebidaNova));
+
+        mvc.perform(get("/api/ordens-servico").param("status", "CANCELADA").param("tamanho", "100").with(jwtAtendente()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.conteudo[?(@.id=='" + cancelada + "')]").exists());
+    }
+
+    @Test
+    void listaSemFiltroEscondeFinalizadasEEntregues() throws Exception {
+        String emExecucao = criarOrdemAprovada();
+        acao(emExecucao, "iniciar-execucao", jwtAtendente(), 204);
+        String finalizada = criarOrdemAprovada();
+        acao(finalizada, "iniciar-execucao", jwtAtendente(), 204);
+        acao(finalizada, "finalizar", jwtAtendente(), 204);
+        String entregue = criarOrdemAprovada();
+        acao(entregue, "iniciar-execucao", jwtAtendente(), 204);
+        acao(entregue, "finalizar", jwtAtendente(), 204);
+        acao(entregue, "entregar", jwtAtendente(), 204);
+
+        String json = mvc.perform(get("/api/ordens-servico").param("tamanho", "100").with(jwtAtendente()))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        org.assertj.core.api.Assertions.assertThat(json).contains(emExecucao).doesNotContain(finalizada, entregue);
+
+        mvc.perform(get("/api/ordens-servico").param("status", "FINALIZADA").param("tamanho", "100").with(jwtAtendente()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.conteudo[?(@.id=='" + finalizada + "')]").exists());
     }
 
     @Test
@@ -479,6 +568,7 @@ class OrdemServicoIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(ordemServicoId))
                 .andExpect(jsonPath("$.status").value("AGUARDANDO_APROVACAO"))
+                .andExpect(jsonPath("$.statusDescricao").value("O orçamento está pronto e aguarda a sua aprovação."))
                 .andExpect(jsonPath("$.veiculo.marca").value("Fiat"))
                 .andExpect(jsonPath("$.veiculo.modelo").value("Argo"))
                 .andExpect(jsonPath("$.ultimoOrcamento.id").value(orcamentoId))
@@ -490,6 +580,32 @@ class OrdemServicoIntegrationTest {
                 .andExpect(jsonPath("$.orcamentos").doesNotExist())
                 .andExpect(jsonPath("$.codigoAcesso").doesNotExist())
                 .andExpect(jsonPath("$.cliente").doesNotExist());
+    }
+
+    @Test
+    void statusPublicoExigeCpfECodigoEDevolveSoStatusEDescricao() throws Exception {
+        String ordemServicoId = criarOrdemServico();
+
+        mvc.perform(post("/api/publico/ordens-servico/" + ordemServicoId + "/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corpoConsulta(documento, codigoAcesso(ordemServicoId))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(ordemServicoId))
+                .andExpect(jsonPath("$.status").value("RECEBIDA"))
+                .andExpect(jsonPath("$.descricao").value("Recebemos o seu veículo e a ordem de serviço foi aberta."))
+                .andExpect(jsonPath("$.veiculo").doesNotExist())
+                .andExpect(jsonPath("$.codigoAcesso").doesNotExist());
+
+        mvc.perform(post("/api/publico/ordens-servico/" + ordemServicoId + "/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corpoConsulta(documento, "ZZZZZZ")))
+                .andExpect(status().is(422))
+                .andExpect(jsonPath("$.mensagem").value("Credenciais inválidas"));
+
+        mvc.perform(post("/api/publico/ordens-servico/" + UUID.randomUUID() + "/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corpoConsulta(documento, "ABC123")))
+                .andExpect(status().isNotFound());
     }
 
     @Test
@@ -804,7 +920,7 @@ class OrdemServicoIntegrationTest {
 
         mvc.perform(patch("/api/orcamentos/" + orcamentoId + "/aprovar").with(jwtAtendente())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"servicosAprovados\":[],\"pecasAprovadas\":[]}"))
+                        .content("{\"servicosRecusados\":[\"" + servicoId + "\"],\"pecasRecusadas\":[]}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("REJEITADO"));
 

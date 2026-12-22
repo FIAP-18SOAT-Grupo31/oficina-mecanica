@@ -21,6 +21,7 @@ Achados da análise de 07/10/2026:
 | Severidade | Achado | Onde | Tratamento |
 |---|---|---|---|
 | CRITICAL | CVE-2026-65182, CVE-2026-65905, CVE-2026-68525 | `tomcat-embed-core` 11.0.24, trazido pelo Spring Boot | `tomcat.version` fixada em 11.0.25 no `pom.xml` |
+| CRITICAL | CVE-2026-118028, apontada pela pipeline em 22/12/2026 | `tomcat-embed-core` 11.0.25 | `tomcat.version` subiu para 11.0.30 no `pom.xml` |
 | HIGH | CVE-2026-89407, CVE-2026-89425, CVE-2026-68497, CVE-2026-91776, CVE-2026-91777 | `jackson-core` e `jackson-databind` 2.21.5 e 3.1.5, trazidos pelo Spring Boot | `jackson-2-bom.version` 2.21.7 e `jackson-bom.version` 3.1.7 no `pom.xml` |
 | MEDIUM | CVE-2026-19032, CVE-2026-83557 | `jackson-databind` | resolvido pela mesma atualização |
 | HIGH | DS-0002: container rodando como root | `Dockerfile` | imagem final roda com o usuário `oficina`, sem privilégio de root |
@@ -38,7 +39,7 @@ O código de acesso da OS, junto com o CPF/CNPJ, dá acesso à área pública do
 
 Outros pontos que conhecemos e deixamos para a próxima fase:
 
-- O código de acesso tem 6 caracteres hexadecimais. O que segura tentativa em massa é o limite de 30 requisições por minuto por IP nas rotas públicas, que fica em memória e vale por instância.
+- O código de acesso tem 6 caracteres hexadecimais. O que segura tentativa em massa é o limite de 30 requisições por minuto por IP nas rotas públicas, contado no banco e válido para todas as instâncias juntas.
 - Não há lock no estoque nem na OS. Duas operações ao mesmo tempo sobre a mesma peça podem ler o mesmo saldo (ver [ADR 0004](../arquitetura/adr/0004-baixa-de-estoque-na-transacao-do-orcamento.md)).
 - Se o envio do e-mail falhar depois do commit, o erro vai para o log e não há reenvio automático.
 - No perfil `dev`, `JWT_SECRET` e `DEMO_PASSWORD` têm valores padrão para facilitar a execução local. No perfil `prd` a aplicação não sobe sem um `JWT_SECRET` de pelo menos 32 caracteres.

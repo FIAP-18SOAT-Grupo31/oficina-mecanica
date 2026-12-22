@@ -1,0 +1,3 @@
+ALTER TABLE orcamento_itens_servico ADD COLUMN recusado BOOLEAN DEFAULT FALSE NOT NULL;
+
+ALTER TABLE orcamento_itens_peca ADD COLUMN recusado BOOLEAN DEFAULT FALSE NOT NULL;

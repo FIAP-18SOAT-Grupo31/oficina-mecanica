@@ -4,6 +4,6 @@ import java.util.List;
 import java.util.UUID;
 
 public record AprovacaoInput(
-        List<UUID> servicosAprovados,
-        List<UUID> pecasAprovadas
+        List<UUID> servicosRecusados,
+        List<UUID> pecasRecusadas
 ) {}

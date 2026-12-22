@@ -1,6 +1,14 @@
 package br.com.fiap.oficina_mecanica.ordemservico.infrastructure.orcamento.entity;
 
-import jakarta.persistence.*;
+import br.com.fiap.oficina_mecanica.ordemservico.domain.orcamento.OrigemItem;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
 import java.util.UUID;
@@ -25,13 +33,22 @@ public class ItemPecaEntity {
     @Column(name = "valor_unitario", nullable = false)
     private BigDecimal valorUnitario;
 
+    @Column(nullable = false)
+    private boolean recusado;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private OrigemItem origem = OrigemItem.DIAGNOSTICO;
+
     protected ItemPecaEntity() {}
 
-    public ItemPecaEntity(UUID produtoEstoqueId, String nomePeca, Integer quantidade, BigDecimal valorUnitario) {
+    public ItemPecaEntity(UUID produtoEstoqueId, String nomePeca, Integer quantidade, BigDecimal valorUnitario, boolean recusado, OrigemItem origem) {
         this.produtoEstoqueId = produtoEstoqueId;
         this.nomePeca = nomePeca;
         this.quantidade = quantidade;
         this.valorUnitario = valorUnitario;
+        this.recusado = recusado;
+        this.origem = origem;
     }
 
     public UUID getId() { return id; }
@@ -39,4 +56,6 @@ public class ItemPecaEntity {
     public String getNomePeca() { return nomePeca; }
     public Integer getQuantidade() { return quantidade; }
     public BigDecimal getValorUnitario() { return valorUnitario; }
+    public boolean isRecusado() { return recusado; }
+    public OrigemItem getOrigem() { return origem; }
 }

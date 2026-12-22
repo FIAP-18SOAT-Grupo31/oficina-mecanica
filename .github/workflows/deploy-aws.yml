@@ -1,0 +1,117 @@
+name: Deploy na AWS
+
+# manual: atualizar os secrets AWS_* antes, a credencial do Academy expira em ~4h
+# também usa JWT_SECRET e DEMO_PASSWORD
+on:
+  workflow_dispatch:
+    inputs:
+      acao:
+        description: O que fazer com a infraestrutura
+        type: choice
+        options: [apply, destroy]
+        default: apply
+
+permissions:
+  contents: read
+
+concurrency: deploy-aws
+
+env:
+  AWS_REGION: us-east-1
+
+jobs:
+  deploy:
+    name: Terraform, imagem no ECR e manifestos no EKS
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+      - name: Estado do Terraform em um bucket S3
+        working-directory: infra/aws
+        run: |
+          conta=$(aws sts get-caller-identity --query Account --output text)
+          bucket="oficina-mecanica-tfstate-$conta"
+          aws s3api head-bucket --bucket "$bucket" 2>/dev/null || aws s3 mb "s3://$bucket"
+          cat > backend_override.tf <<TF
+          terraform {
+            backend "s3" {
+              bucket = "$bucket"
+              key    = "oficina-mecanica/terraform.tfstate"
+              region = "$AWS_REGION"
+            }
+          }
+          TF
+          terraform init -input=false
+      - name: Remover a infraestrutura
+        if: inputs.acao == 'destroy'
+        run: bash scripts/destroy-aws.sh
+      - name: Provisionar rede, cluster, banco de dados e registro
+        if: inputs.acao == 'apply'
+        working-directory: infra/aws
+        run: terraform apply -auto-approve -input=false
+      - name: Construir e publicar a imagem no ECR
+        if: inputs.acao == 'apply'
+        id: imagem
+        run: |
+          repositorio=$(terraform -chdir=infra/aws output -raw ecr_repository_url)
+          aws ecr get-login-password | docker login --username AWS --password-stdin "${repositorio%%/*}"
+          tag="$GITHUB_SHA-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT"
+          docker build -t "$repositorio:$tag" .
+          docker push "$repositorio:$tag"
+          echo "referencia=$repositorio:$tag" >> "$GITHUB_OUTPUT"
+      - name: Aplicar os manifestos no EKS
+        if: inputs.acao == 'apply'
+        env:
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          DEMO_PASSWORD: ${{ secrets.DEMO_PASSWORD }}
+          IMAGEM: ${{ steps.imagem.outputs.referencia }}
+        run: |
+          aws eks update-kubeconfig --name "$(terraform -chdir=infra/aws output -raw cluster_name)"
+          cd k8s/overlays/aws
+          {
+            echo "DB_USER=$(terraform -chdir=../../../infra/aws output -raw db_username)"
+            echo "DB_PASSWORD=$(terraform -chdir=../../../infra/aws output -raw db_password)"
+            echo "JWT_SECRET=$JWT_SECRET"
+            echo "DEMO_PASSWORD=$DEMO_PASSWORD"
+            echo "MAIL_USERNAME="
+            echo "MAIL_PASSWORD="
+          } > segredos.env
+          jdbc=$(terraform -chdir=../../../infra/aws output -raw jdbc_url)
+          printf 'DB_URL=%s\nAPP_URL_BASE=http://localhost:8080\n' "$jdbc" > config.env
+          kustomize edit set image "oficina-mecanica=$IMAGEM"
+          kubectl apply -k .
+
+          # espera o balanceador
+          endereco=""
+          for tentativa in $(seq 1 60); do
+            endereco=$(kubectl -n oficina get service oficina-app -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')
+            [ -n "$endereco" ] && break
+            sleep 10
+          done
+          [ -n "$endereco" ] || { echo "o balanceador não recebeu endereço" >&2; exit 1; }
+          printf 'DB_URL=%s\nAPP_URL_BASE=http://%s\n' "$jdbc" "$endereco" > config.env
+          kubectl apply -k .
+          kubectl -n oficina rollout status deployment/oficina-app --timeout=600s
+          echo "BASE_URL=http://$endereco" >> "$GITHUB_ENV"
+          echo "Aplicação publicada em http://$endereco" >> "$GITHUB_STEP_SUMMARY"
+      - name: Smoke test na aplicação publicada
+        if: inputs.acao == 'apply'
+        env:
+          DEMO_PASSWORD: ${{ secrets.DEMO_PASSWORD }}
+        run: |
+          for tentativa in $(seq 1 30); do
+            curl -fs "$BASE_URL/actuator/health" > /dev/null && break
+            sleep 10
+          done
+          bash scripts/smoke-test.sh
+      - name: Recursos no cluster
+        if: always() && inputs.acao == 'apply'
+        run: kubectl -n oficina get deployments,pods,services,hpa
