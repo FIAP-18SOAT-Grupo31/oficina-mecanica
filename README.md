@@ -267,7 +267,7 @@ Rotas abertas sem token (`SegurancaConfig`):
 - Swagger: `/swagger-ui.html`, `/swagger-ui/**` e `/v3/api-docs/**`;
 - `/actuator/health/**` e `/actuator/prometheus` (este só se estiver em `ACTUATOR_EXPOSICAO`).
 
-O resto do Actuator exige `ADMIN`. Login e rotas públicas têm limite de 30 requisições por minuto por IP (`LIMITE_REQUISICOES_POR_MINUTO`).
+O resto do Actuator exige `ADMIN`. Login e rotas públicas têm limite de 30 requisições por minuto por IP (`LIMITE_REQUISICOES_POR_MINUTO`). O contador fica no banco, então vale para todas as réplicas juntas. Atrás de balanceador ou proxy, use `FORWARD_HEADERS_STRATEGY=native` para o IP ser o do cliente.
 
 ## Estrutura de diretórios
 
