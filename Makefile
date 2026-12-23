@@ -60,9 +60,10 @@ cluster-destroy: ## Remove o cluster local e o banco de dados
 
 k8s-segredos: ## Gera os segredos do deploy local (senha do banco vem do Terraform)
 	@test -f $(OVERLAY)/segredos.env || { \
-		usuario=$$(terraform -chdir=$(INFRA_LOCAL) output -raw db_username) && \
-		senha=$$(terraform -chdir=$(INFRA_LOCAL) output -raw db_password) || \
+		terraform -chdir=$(INFRA_LOCAL) output -json db_password > /dev/null 2>&1 || \
 			{ echo "banco ainda não criado: rode make cluster" >&2; exit 1; }; \
+		usuario=$$(terraform -chdir=$(INFRA_LOCAL) output -raw db_username); \
+		senha=$$(terraform -chdir=$(INFRA_LOCAL) output -raw db_password); \
 		printf 'DB_USER=%s\nDB_PASSWORD=%s\nJWT_SECRET=%s\nDEMO_PASSWORD=%s\nMAIL_USERNAME=\nMAIL_PASSWORD=\n' \
 			"$$usuario" "$$senha" "$$(openssl rand -hex 32)" "$${DEMO_PASSWORD:-dev123}" > $(OVERLAY)/segredos.env; \
 		echo "$(OVERLAY)/segredos.env criado"; }
