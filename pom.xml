@@ -5,7 +5,7 @@
 	<parent>
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
-		<version>4.1.1</version>
+		<version>4.1.4</version>
 		<relativePath/>
 	</parent>
 	<groupId>br.com.fiap</groupId>
@@ -16,9 +16,6 @@
 	<properties>
 		<java.version>21</java.version>
 		<spotless.ratchet>origin/dev</spotless.ratchet>
-		<tomcat.version>11.0.30</tomcat.version>
-		<jackson-2-bom.version>2.21.7</jackson-2-bom.version>
-		<jackson-bom.version>3.1.7</jackson-bom.version>
 		<jacoco.version>0.8.14</jacoco.version>
 		<jacoco.cobertura.minima>0.80</jacoco.cobertura.minima>
 	</properties>
