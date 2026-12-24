@@ -1,10 +1,17 @@
 # Oficina Mecânica
 
-Back-end do Tech Challenge da pós SOAT (FIAP), grupo 31. Começou na fase 1 e ganhou Kubernetes, Terraform e deploy na pipeline na fase 2.
+Back-end do Tech Challenge da pós SOAT (FIAP), grupo 88 (grupo 31 na fase 1). Começou na fase 1 e, na fase 2, foi refatorado e ganhou Kubernetes, Terraform e deploy na pipeline.
 
 ## Objetivo
 
-A oficina controla atendimentos, diagnósticos, orçamentos e estoque em planilhas e anotações. Isso gera erro de prioridade, falha no controle de peças, perda de histórico e um fluxo de aprovação lento. O objetivo deste MVP é organizar esse processo num sistema único: da chegada do veículo à entrega, com o cliente acompanhando e aprovando o orçamento pela API.
+A oficina controla atendimentos, diagnósticos, orçamentos e estoque. Na fase 1, o MVP organizou esse processo num sistema único: da chegada do veículo à entrega, com o cliente acompanhando e aprovando o orçamento pela API.
+
+Com o aumento da demanda, a expansão para novas unidades e a necessidade de alta disponibilidade, a fase 2 evolui a aplicação para:
+
+- reduzir riscos operacionais com infraestrutura escalável;
+- automatizar o provisionamento e o deploy do ambiente;
+- melhorar a qualidade e a organização do código (Clean Code e Clean Architecture), com testes automatizados dos fluxos críticos;
+- suportar grandes volumes de ordens de serviço em horários de pico, com escalabilidade dinâmica.
 
 ## Descrição da solução
 
@@ -16,11 +23,11 @@ A oficina controla atendimentos, diagnósticos, orçamentos e estoque em planilh
 
 ## Arquitetura
 
-Monólito modular em camadas, organizado por contexto de domínio (DDD). Cada módulo tem três camadas:
+Monólito modular organizado por contexto de domínio (DDD), com cada módulo estruturado em Clean Architecture ([ADR 0005](docs/arquitetura/adr/0005-clean-architecture.md)). As dependências apontam sempre para dentro:
 
-- `domain`: entidades, objetos de valor, regras e portas (interfaces de repositório). Não depende de Spring nem de JPA.
-- `application`: casos de uso e DTOs. Orquestra o domínio e controla as transações.
-- `infrastructure`: controllers REST, entidades JPA, adaptadores das portas e configuração.
+- `domain`: entidades, objetos de valor, regras e interfaces de repositório. Não depende de Spring nem de JPA.
+- `application`: casos de uso, DTOs e as portas que os casos de uso precisam (como `ReservaDePecas`). Controla as transações e não depende da `infrastructure`.
+- `infrastructure`: adaptadores de entrada (controllers REST) e de saída (persistência JPA, e-mail) e configuração.
 
 | Módulo | Responsabilidade |
 |---|---|
@@ -30,20 +37,27 @@ Monólito modular em camadas, organizado por contexto de domínio (DDD). Cada m�
 | `estoque` | Peças e insumos: saldo disponível e reservado |
 | `servico` | Catálogo de serviços: nome, descrição e valor da mão de obra |
 | `autenticacao` | Login, emissão do JWT e usuários |
-| `compartilhado` | Paginação, exceções, publicação de eventos e padrão de erros |
+| `compartilhado` | Paginação, exceções, publicação de eventos, envio de e-mail, limite de requisições e padrão de erros |
 
-O `ordemservico` fala com `cliente` e `veiculo` por portas próprias, como `VerificadorCliente` e `VerificadorVeiculo`.
-
-Estoque e catálogo são lidos direto pelos repositórios (`ProdutoEstoqueRepository`, `ServicoRepository`). Assim a reserva das peças fica na mesma transação do orçamento.
+Os módulos conversam por portas: o `ordemservico` consulta `cliente` e `veiculo` por `VerificadorCliente`, `VerificadorVeiculo` e consultores, e movimenta peças pela porta `ReservaDePecas`, implementada pelo `ReservaDePecasAdapter` no módulo `estoque`. A reserva fica na mesma transação do orçamento ([ADR 0004](docs/arquitetura/adr/0004-baixa-de-estoque-na-transacao-do-orcamento.md)).
 
 Os avisos ao cliente saem de eventos de domínio, como `OrdemServicoCriada` e `OrcamentoGerado`, tratados depois do commit. Há aviso a cada mudança relevante de status: recebida, diagnóstico iniciado, orçamento gerado, aprovado ou recusado, execução iniciada, finalizada (pronto para retirada), entregue e cancelada.
 
-Os testes ArchUnit conferem o padrão de erros da API.
+O `RegrasDeArquiteturaTest` (ArchUnit) confere a direção das camadas, o `domain` sem Spring/JPA, a ausência de dependência de `ordemservico` para `estoque` e a posição de casos de uso, controllers e entidades JPA.
+
+Concessões que assumimos: a `application` usa anotações do Spring (`@Service`, `@Transactional`), o `PasswordEncoder`, Bean Validation e `@Schema` do Swagger; o `ordemservico` lê o catálogo direto pelo `ServicoRepository`.
 
 - Diagramas C4: [`docs/arquitetura/c4.md`](docs/arquitetura/c4.md)
 - ADRs: [`docs/arquitetura/adr`](docs/arquitetura/adr)
-- Requisitos: [`docs/arquitetura/requisitos.md`](docs/arquitetura/requisitos.md)
+- Requisitos: [fase 1](docs/arquitetura/requisitos.md) e [fase 2](docs/arquitetura/requisitos_fase_2.md)
 - DDD: [`docs/ddd`](docs/ddd)
+
+## Pontos de evolução da fase 1 corrigidos
+
+| Ponto apontado | Como foi resolvido | Teste |
+|---|---|---|
+| Sem lock no estoque, reservas simultâneas da mesma peça geravam condição de corrida | Lock otimista (`@Version`, migration `V13`) no estoque e no orçamento. A transação que perde é desfeita e a API responde 409, para o cliente repetir a operação. | `ConcorrenciaPostgresIntegrationTest` |
+| Limite de requisições em memória, por instância, não funcionava com o HPA | Contador no PostgreSQL (tabela `limite_requisicoes`, migration `V17`), compartilhado por todas as réplicas. A memória só guarda as chaves já bloqueadas. | `ConcorrenciaPostgresIntegrationTest`, `LimiteRequisicoesFilterTest` |
 
 ### Infraestrutura
 
@@ -51,30 +65,30 @@ Os manifestos são os mesmos no ambiente local e na AWS. Só mudam o cluster e o
 
 ```mermaid
 flowchart TB
-    usuario["Atendente e cliente"]
+   usuario["Atendente e cliente"]
 
-    subgraph cluster["Cluster Kubernetes (kind local ou EKS)"]
-        subgraph ns["namespace oficina"]
-            svc["Service oficina-app<br/>NodePort no kind, LoadBalancer no EKS"]
-            pods["Deployment oficina-app<br/>2 a 6 pods (5 no kind)"]
-            hpa["HPA<br/>CPU 70%"]
-            cfg["ConfigMap e Secret"]
-        end
-        metrics["metrics-server"]
-    end
+   subgraph cluster["Cluster Kubernetes (kind local ou EKS)"]
+      subgraph ns["namespace oficina"]
+         svc["Service oficina-app<br/>NodePort no kind, LoadBalancer no EKS"]
+         pods["Deployment oficina-app<br/>2 a 6 pods (5 no kind)"]
+         hpa["HPA<br/>CPU 70%"]
+         cfg["ConfigMap e Secret"]
+      end
+      metrics["metrics-server"]
+   end
 
-    banco[("PostgreSQL 16<br/>StatefulSet no kind, RDS na AWS")]
-    registro["Registro de imagens<br/>carga direta no kind, ECR na AWS"]
-    smtp["Servidor de e-mail<br/>Mailpit no ambiente local"]
+   banco[("PostgreSQL 16<br/>StatefulSet no kind, RDS na AWS")]
+   registro["Registro de imagens<br/>carga direta no kind, ECR na AWS"]
+   smtp["Servidor de e-mail<br/>Mailpit no ambiente local"]
 
-    usuario -- "HTTP" --> svc
-    svc --> pods
-    cfg -. "variáveis de ambiente" .-> pods
-    metrics -- "uso de CPU e memória" --> hpa
-    hpa -- "ajusta as réplicas" --> pods
-    pods -- "JDBC" --> banco
-    pods -. "SMTP" .-> smtp
-    registro -. "imagem" .-> pods
+   usuario -- "HTTP" --> svc
+   svc --> pods
+   cfg -. "variáveis de ambiente" .-> pods
+   metrics -- "uso de CPU e memória" --> hpa
+   hpa -- "ajusta as réplicas" --> pods
+   pods -- "JDBC" --> banco
+   pods -. "SMTP" .-> smtp
+   registro -. "imagem" .-> pods
 ```
 
 | Recurso | Ambiente local (`infra/local`) | AWS (`infra/aws`) |
@@ -117,9 +131,12 @@ O deploy na AWS é manual ([`deploy-aws.yml`](.github/workflows/deploy-aws.yml))
 
 ## Pré-requisitos
 
-- Docker e Docker Compose.
-- JDK 21 para rodar fora do container ou rodar os testes (o projeto usa o `./mvnw`).
-- Porta 5432 livre. Se já tiver um PostgreSQL na máquina, pare o serviço ou troque a porta no `docker-compose.yml`.
+| Para | Ferramentas |
+|---|---|
+| Execução local | Docker e Docker Compose; porta 5432 livre (ou troque a porta no `docker-compose.yml`) |
+| Rodar fora do container ou rodar os testes | JDK 21 (o projeto usa o `./mvnw`) |
+| Kubernetes local | Docker, Terraform 1.5+, kubectl, kind, `make` e `openssl` |
+| AWS | Terraform 1.5+, AWS CLI, kubectl, Docker, `make` e credenciais válidas |
 
 ## Como executar
 
@@ -164,17 +181,49 @@ Também há atalhos no `Makefile`: `make up`, `make down`, `make logs` e `make r
 
 ## Kubernetes e Terraform
 
-A aplicação também roda em Kubernetes, com o cluster e o banco de dados provisionados pelo Terraform:
+A aplicação também roda em Kubernetes. O Terraform provisiona o cluster e o banco de dados, e os manifestos são aplicados depois com kustomize.
+
+### Provisionamento e deploy local (kind)
+
+Se o ambiente do Docker Compose estiver no ar, pare-o antes (`make down`): os dois usam as portas 8080 e 8025.
 
 ```bash
-make cluster        # cluster local (kind) e PostgreSQL pelo Terraform
-make k8s-deploy     # imagem, manifestos e HPA
-make k8s-status
+make cluster        # terraform init + apply em infra/local: cluster kind, metrics-server e PostgreSQL
+make k8s-deploy     # constrói a imagem, carrega no cluster e aplica k8s/overlays/local
+make k8s-status     # nós, pods, services e HPA
 ```
 
-- Manifestos (Deployment, Service, ConfigMap, Secret e HPA): [`k8s/`](k8s)
-- Terraform do ambiente local e da AWS, com os recursos criados e como aplicar: [`infra/`](infra/README.md)
-- Pipeline de CI/CD: [`.github/workflows/ci.yml`](.github/workflows/ci.yml) (testes, imagem, cluster, banco e manifestos) e [`.github/workflows/deploy-aws.yml`](.github/workflows/deploy-aws.yml) (deploy manual na AWS)
+A aplicação responde em `http://localhost:8080` (Swagger em `/swagger-ui.html`) e os e-mails aparecem em `http://localhost:8025`.
+
+Para ver o HPA escalar:
+
+```bash
+make carga          # gera carga dentro do cluster
+make k8s-status     # acompanhe as réplicas
+make carga-parar
+```
+
+O HPA mantém de 2 a 5 pods no ambiente local (até 6 na nuvem) e escala quando a média de CPU passa de 70%.
+
+Para remover tudo: `make cluster-destroy`.
+
+### Provisionamento e deploy na AWS
+
+Copie as credenciais para `~/.aws/credentials` e execute:
+
+```bash
+make aws-plan                       # confere o que será criado
+make aws-apply                      # VPC, EKS, RDS e ECR (cerca de 15 minutos)
+make aws-deploy DEMO_PASSWORD=...   # imagem no ECR e manifestos no EKS
+make aws-status
+make aws-destroy                    # remove a aplicação e a infraestrutura
+```
+
+No overlay da AWS o envio de e-mail vem desligado, então o cliente não recebe o código de acesso sem configurar um servidor SMTP.
+
+- Manifestos (Deployment, Service, ConfigMap, Secret, HPA e PDB): [`k8s/`](k8s)
+- Recursos criados pelo Terraform, AWS Academy e segredos: [`infra/README.md`](infra/README.md)
+- Pipeline de CI/CD: [`ci.yml`](.github/workflows/ci.yml) (testes, imagem, cluster, banco e manifestos) e [`deploy-aws.yml`](.github/workflows/deploy-aws.yml) (deploy manual na AWS)
 
 ## Como executar os testes
 
@@ -184,7 +233,7 @@ make k8s-status
 
 Roda os testes unitários, de integração e ArchUnit, e o JaCoCo. O build falha com cobertura de linhas abaixo de 80%. O relatório fica em `target/site/jacoco/index.html`.
 
-Os testes de integração usam H2 em modo PostgreSQL. O `PostgresRealIntegrationTest` usa Testcontainers e é pulado quando não há Docker. O CI roda o mesmo comando em todo PR.
+Os testes de integração usam H2 em modo PostgreSQL. O `PostgresRealIntegrationTest` e o `ConcorrenciaPostgresIntegrationTest` usam Testcontainers e são pulados quando não há Docker. O CI roda o mesmo comando em todo PR.
 
 ## Documentação da API (Swagger)
 
@@ -192,6 +241,17 @@ Com a aplicação no ar:
 
 - Swagger UI: `http://localhost:8080/swagger-ui.html`
 - OpenAPI (JSON): `http://localhost:8080/v3/api-docs`
+
+APIs principais da fase 2:
+
+| API | Rota |
+|---|---|
+| Abertura de OS | `POST /api/ordens-servico` |
+| Consulta de status | `POST /api/publico/ordens-servico/{id}/status` |
+| Aprovação ou recusa do orçamento | `POST /api/publico/orcamentos/{id}/aprovar` e `/rejeitar` |
+| Listagem priorizada | `GET /api/ordens-servico` |
+
+A atualização de status é comunicada ao cliente por notificação por e-mail.
 
 Para chamar as rotas protegidas no Swagger, faça o login (abaixo), clique em **Authorize** e cole o `accessToken`.
 
@@ -273,26 +333,38 @@ O resto do Actuator exige `ADMIN`. Login e rotas públicas têm limite de 30 req
 
 ```
 .
-├── src/main/java/br/com/fiap/oficina_mecanica
-│   ├── ordemservico/      # OS e orçamento (domain, application, infrastructure)
-│   ├── cliente/
-│   ├── veiculo/
-│   ├── estoque/
-│   ├── servico/           # catálogo de serviços
-│   ├── autenticacao/
-│   └── compartilhado/
-├── src/main/resources
-│   ├── db/migration/      # migrations Flyway
-│   └── db/seed/dev/       # dados de demonstração (perfil dev)
-├── src/test/java/...      # testes unitários, de integração e de arquitetura
+├── .github/workflows/     # ci.yml, deploy-aws.yml e padrao.yml
 ├── docs
-│   ├── arquitetura/       # diagramas C4, ADRs e requisitos
+│   ├── arquitetura/       # diagramas C4, ADRs e requisitos (fases 1 e 2)
 │   ├── ddd/               # Event Storming, diagramas, linguagem ubíqua e histórias do egon.io
 │   └── seguranca/         # relatório de vulnerabilidades
-├── scripts/smoke-test.sh
+├── infra
+│   ├── local/             # Terraform: cluster kind, metrics-server e PostgreSQL
+│   └── aws/               # Terraform: VPC, EKS, RDS e ECR
+├── k8s
+│   ├── base/              # manifestos comuns
+│   └── overlays/          # local e aws
+├── scripts/               # deploy e destroy na AWS, segredos, smoke test e teste de carga
+├── src
+│   ├── main/java/br/com/fiap/oficina_mecanica
+│   │   ├── ordemservico/  # OS e orçamento (domain, application, infrastructure)
+│   │   ├── cliente/
+│   │   ├── veiculo/
+│   │   ├── estoque/
+│   │   ├── servico/       # catálogo de serviços
+│   │   ├── autenticacao/
+│   │   └── compartilhado/
+│   ├── main/resources
+│   │   ├── db/migration/  # migrations Flyway
+│   │   └── db/seed/dev/   # dados de demonstração (perfil dev)
+│   └── test/              # testes unitários, de integração e de arquitetura
+├── .env.example
 ├── Dockerfile
 ├── docker-compose.yml
-└── Makefile
+├── LICENSE
+├── Makefile
+├── mvnw
+└── pom.xml
 ```
 
 ## Documentação DDD
@@ -310,7 +382,3 @@ Relatório de vulnerabilidades: [`docs/seguranca/relatorio-vulnerabilidades.md`]
 ## Licença
 
 MIT. Veja o arquivo [`LICENSE`](LICENSE).
-
-## Vídeo da entrega
-
-Link do vídeo no YouTube: **a definir**.
